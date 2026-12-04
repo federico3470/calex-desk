@@ -1,0 +1,10 @@
+<resources>
+  <item name="papel" type="id" />
+  <color name="fondo">#0D0C0B</color>
+  <style name="Tema" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/fondo</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    <item name="android:colorAccent">#F2E6CE</item>
+    <item name="android:enforceNavigationBarContrast">false</item>
+  </style>
+</resources>

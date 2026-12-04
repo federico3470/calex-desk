@@ -1,0 +1,666 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Markup;
+using System.Windows.Media;
+using Microsoft.Win32;
+
+[assembly: AssemblyTitle("Calex Desk")]
+[assembly: AssemblyProduct("Calex Desk")]
+[assembly: AssemblyVersion("1.10.0.0")]
+
+// ---------- Bluetooth ----------
+
+class Telefono { public string Nombre; public ulong Direccion; public override string ToString() { return Nombre; } }
+
+/// <summary>Dirección de un servicio Bluetooth: Windows busca el canal a partir de la clave.</summary>
+class PuntoBt : EndPoint
+{
+    static readonly Guid Clave = new Guid("7b0e4c52-6a1d-4c0e-9d0f-ca1e0de50001");
+    readonly ulong direccion;
+    public PuntoBt(ulong d) { direccion = d; }
+    public override AddressFamily AddressFamily { get { return (AddressFamily)32; } }
+    public override EndPoint Create(SocketAddress s) { return new PuntoBt(direccion); }
+    public override SocketAddress Serialize()
+    {
+        SocketAddress s = new SocketAddress(AddressFamily, 30);
+        byte[] d = BitConverter.GetBytes(direccion), g = Clave.ToByteArray();
+        for (int i = 0; i < 8; i++) s[2 + i] = d[i];
+        for (int i = 0; i < 16; i++) s[10 + i] = g[i];
+        return s;
+    }
+}
+
+static class Bt
+{
+    [StructLayout(LayoutKind.Sequential)] struct Busca { public int tam; public int autenticados, recordados, desconocidos, conectados, consultar; public byte tiempo; public IntPtr radio; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Info
+    {
+        public int tam; public ulong direccion; public uint clase; public int conectado, recordado, autenticado;
+        public long visto1, visto2, usado1, usado2; // dos SYSTEMTIME
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 248)] public string nombre;
+    }
+    [DllImport("bthprops.cpl", CharSet = CharSet.Unicode)] static extern IntPtr BluetoothFindFirstDevice(ref Busca b, ref Info i);
+    [DllImport("bthprops.cpl", CharSet = CharSet.Unicode)] static extern bool BluetoothFindNextDevice(IntPtr h, ref Info i);
+    [DllImport("bthprops.cpl")] static extern bool BluetoothFindDeviceClose(IntPtr h);
+
+    public static List<Telefono> Vinculados()
+    {
+        List<Telefono> l = new List<Telefono>();
+        Busca b = new Busca { autenticados = 1, recordados = 1 };
+        b.tam = Marshal.SizeOf(b);
+        Info i = new Info();
+        i.tam = Marshal.SizeOf(typeof(Info));
+        IntPtr h = BluetoothFindFirstDevice(ref b, ref i);
+        if (h == IntPtr.Zero) return l;
+        do { if ((i.clase >> 8 & 31) == 2) l.Add(new Telefono { Nombre = i.nombre, Direccion = i.direccion }); } while (BluetoothFindNextDevice(h, ref i));
+        BluetoothFindDeviceClose(h);
+        return l;
+    }
+}
+
+// ---------- estado de la PC ----------
+
+class Medidor
+{
+    [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long libre, out long nucleo, out long usuario);
+    [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
+    [StructLayout(LayoutKind.Sequential)] struct Mem { public uint tam, carga; public ulong total, libre, a, b, c, d, e; }
+    [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref Mem m);
+
+    long libre, total, baja, sube;
+    DateTime cuando = DateTime.UtcNow;
+    volatile string placa; // «uso, temperatura, memoria usada, memoria total»
+    Process smi;
+    readonly string cpu = Convert.ToString(Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", "")).Trim();
+
+    public void Empezar()
+    {
+        try
+        {
+            smi = Process.Start(new ProcessStartInfo("nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total --format=csv,noheader,nounits -l 2") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true });
+            smi.OutputDataReceived += delegate(object o, DataReceivedEventArgs e) { if (e.Data != null) placa = e.Data; };
+            smi.BeginOutputReadLine();
+        }
+        catch (Exception) { smi = null; } // sin placa NVIDIA no se muestra
+    }
+
+    public void Parar() { try { if (smi != null && !smi.HasExited) smi.Kill(); } catch (Exception) { } smi = null; placa = null; }
+
+    static string N(double d) { return Math.Round(d, 2).ToString(CultureInfo.InvariantCulture); }
+    static string T(string s) { return "\"" + s.Replace("\\", "\\\\").Replace("\"", "'") + "\""; }
+
+    public string Leer()
+    {
+        long l, k, u;
+        GetSystemTimes(out l, out k, out u);
+        double uso = k + u - total > 0 ? 100.0 * (1 - (double)(l - libre) / (k + u - total)) : 0;
+        libre = l; total = k + u;
+        Mem m = new Mem();
+        m.tam = (uint)Marshal.SizeOf(m);
+        GlobalMemoryStatusEx(ref m);
+        long b = 0, s = 0;
+        foreach (NetworkInterface r in NetworkInterface.GetAllNetworkInterfaces())
+            if (r.OperationalStatus == OperationalStatus.Up && (r.NetworkInterfaceType == NetworkInterfaceType.Ethernet || r.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) && r.GetIPProperties().GatewayAddresses.Count > 0)
+            { IPv4InterfaceStatistics q = r.GetIPv4Statistics(); b += q.BytesReceived; s += q.BytesSent; }
+        double seg = Math.Max(0.2, (DateTime.UtcNow - cuando).TotalSeconds), kb = baja == 0 ? 0 : (b - baja) / seg / 1000, ks = sube == 0 ? 0 : (s - sube) / seg / 1000;
+        cuando = DateTime.UtcNow; baja = b; sube = s;
+        const double G = 1073741824.0;
+        StringBuilder j = new StringBuilder("{\"t\":\"pc\",\"nombre\":" + T(Environment.MachineName) + ",\"cpu\":" + N(Math.Max(0, uso)).Split('.')[0] + ",\"cpuN\":" + T(cpu) + ",\"ram\":" + N((m.total - m.libre) / G) + ",\"ramT\":" + N(m.total / G)
+            + ",\"baja\":" + N(Math.Max(0, kb)) + ",\"sube\":" + N(Math.Max(0, ks)) + ",\"prendida\":" + GetTickCount64() / 60000);
+        string[] g = (placa ?? "").Split(',');
+        int x;
+        if (g.Length == 4 && int.TryParse(g[0].Trim(), out x)) j.Append(",\"gpu\":" + x + ",\"gpuC\":" + g[1].Trim() + ",\"vram\":" + N(double.Parse(g[2], CultureInfo.InvariantCulture) / 1024) + ",\"vramT\":" + N(double.Parse(g[3], CultureInfo.InvariantCulture) / 1024));
+        j.Append(",\"discos\":[");
+        bool primero = true;
+        foreach (DriveInfo d in DriveInfo.GetDrives())
+            try
+            {
+                if (d.DriveType != DriveType.Fixed || !d.IsReady) continue;
+                j.Append((primero ? "" : ",") + "{\"n\":" + T(d.Name.Substring(0, 1)) + ",\"u\":" + N((d.TotalSize - d.AvailableFreeSpace) / G) + ",\"t\":" + N(d.TotalSize / G) + "}");
+                primero = false;
+            }
+            catch (IOException) { }
+        return j.Append("]}").ToString();
+    }
+}
+
+// ---------- el cursor baja del monitor al celular ----------
+
+/// <summary>Vive en su propio hilo, con prioridad, para que nada de la ventana lo haga esperar.</summary>
+class Cursor
+{
+    [StructLayout(LayoutKind.Sequential)] struct P { public int x, y; }
+    [StructLayout(LayoutKind.Sequential)] struct Raton { public P pt; public uint dato, marcas, hora; public IntPtr extra; }
+    [StructLayout(LayoutKind.Sequential)] struct Tecla { public uint vk, scan, marcas, hora; public IntPtr extra; }
+    delegate IntPtr Gancho(int n, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, Gancho g, IntPtr m, uint hilo);
+    [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int n, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out P p);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint marcas, UIntPtr extra);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string s);
+    [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
+
+    readonly Gancho ganchoRaton, ganchoTeclas;
+    readonly Func<Enlace> enlace;
+    readonly AutoResetEvent hayMovimiento = new AutoResetEvent(false);
+    readonly object llave = new object();
+    int empuje, dx, dy;
+    uint ultimo;
+    readonly HashSet<uint> apretadas = new HashSet<uint>();
+    bool botones, enter, atajo, sobra;
+    volatile bool afuera;
+    System.Drawing.Rectangle m;
+    double ancho; // del celular, en píxeles del monitor
+
+    public volatile bool Hay;    // el celular tiene la app a la vista
+    public volatile bool Activo; // el paso del cursor está prendido
+    public volatile bool Panel;  // en el celular están abiertas las notificaciones
+    readonly Stopwatch reloj = Stopwatch.StartNew();
+    bool ctrl, altGr;
+    public bool Afuera { get { return afuera; } }
+    public Action Cambio = delegate { };
+    public Action Pegar = delegate { };
+    public string Monitor = "tu monitor";
+
+    public Cursor(Func<Enlace> e)
+    {
+        enlace = e;
+        ganchoRaton = MirarRaton;
+        ganchoTeclas = MirarTeclas;
+        Ubicar();
+        SystemEvents.DisplaySettingsChanged += delegate { Ubicar(); };
+        timeBeginPeriod(1);
+        Thread t = new Thread(delegate()
+        {
+            IntPtr yo = GetModuleHandle(null);
+            SetWindowsHookEx(14, ganchoRaton, yo, 0);
+            SetWindowsHookEx(13, ganchoTeclas, yo, 0);
+            System.Windows.Forms.Application.Run();
+        }) { IsBackground = true, Priority = ThreadPriority.Highest };
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        new Thread(Repartir) { IsBackground = true, Priority = ThreadPriority.Highest }.Start();
+    }
+
+    /// <summary>Averigua qué monitor es y cuánto mide de verdad, para que el paso tenga el ancho del celular.</summary>
+    void Ubicar()
+    {
+        m = System.Windows.Forms.Screen.PrimaryScreen.Bounds;
+        double cm = 53;
+        try
+        {
+            using (System.Management.ManagementObjectSearcher q = new System.Management.ManagementObjectSearcher(@"root\wmi", "SELECT * FROM WmiMonitorID"))
+                foreach (System.Management.ManagementObject o in q.Get())
+                {
+                    StringBuilder s = new StringBuilder();
+                    ushort[] n = o["UserFriendlyName"] as ushort[];
+                    if (n != null) foreach (ushort c in n) if (c != 0) s.Append((char)c);
+                    if (s.Length > 0) { Monitor = s.ToString(); break; }
+                }
+            using (System.Management.ManagementObjectSearcher q = new System.Management.ManagementObjectSearcher(@"root\wmi", "SELECT * FROM WmiMonitorBasicDisplayParams"))
+                foreach (System.Management.ManagementObject o in q.Get()) { double c = Convert.ToDouble(o["MaxHorizontalImageSize"]); if (c > 10) { cm = c; break; } }
+        }
+        catch (Exception) { } // Windows no lo informa: queda el tamaño común de 24 pulgadas
+        ancho = Math.Min(m.Width, m.Width * 16.1 / cm);
+    }
+
+    double Izquierda { get { return m.Left + (m.Width - ancho) / 2; } }
+
+    Enlace Vivo()
+    {
+        Enlace e = enlace();
+        return e != null && e.Abierto && Hay ? e : null;
+    }
+
+    IntPtr MirarRaton(int n, IntPtr w, IntPtr l)
+    {
+        if (n < 0) return CallNextHookEx(IntPtr.Zero, n, w, l);
+        Raton d = (Raton)Marshal.PtrToStructure(l, typeof(Raton));
+        int msj = (int)w;
+        if (afuera)
+        {
+            Enlace e = Vivo();
+            if (e == null) { Volver(0.5); return CallNextHookEx(IntPtr.Zero, n, w, l); }
+            if (msj == 0x200)
+            {
+                P ya;
+                GetCursorPos(out ya);
+                lock (llave) { dx += d.pt.x - ya.x; dy += d.pt.y - ya.y; }
+                hayMovimiento.Set();
+            }
+            else
+            {
+                Mandar(e); // primero llega al lugar, después hace clic
+                if (msj == 0x201) e.Decir("b 1");
+                else if (msj == 0x202) e.Decir("b 0");
+                else if (msj == 0x205) e.Decir("a");
+                else if (msj == 0x20A) e.Decir("w " + ((short)(d.dato >> 16) / 120.0).ToString(CultureInfo.InvariantCulture));
+            }
+            return (IntPtr)1;
+        }
+        if (Panel && msj == 0x20A)
+        {
+            Enlace v = Vivo();
+            if (v != null) { v.Decir("w " + ((short)(d.dato >> 16) / 120.0).ToString(CultureInfo.InvariantCulture)); return (IntPtr)1; }
+        }
+        if (msj == 0x201 || msj == 0x204) botones = true; else if (msj == 0x202 || msj == 0x205) botones = false;
+        if (msj == 0x200 && Activo && !botones && d.pt.y >= m.Bottom)
+        {
+            // hay que empujar un poco contra el borde: así no se pasa sin querer al usar la barra de tareas
+            if (d.hora - ultimo > 250 || d.pt.x < Izquierda || d.pt.x > Izquierda + ancho) empuje = 0;
+            ultimo = d.hora;
+            if (d.pt.x >= Izquierda && d.pt.x <= Izquierda + ancho) empuje += d.pt.y - m.Bottom + 1;
+            Enlace e = empuje > 70 ? Vivo() : null;
+            if (e != null)
+            {
+                empuje = 0;
+                lock (llave) dx = dy = 0;
+                afuera = true;
+                e.Cede = true;
+                SetCursorPos(m.Left + m.Width / 2, m.Bottom - 2);
+                e.Decir("e " + ((d.pt.x - Izquierda) / ancho).ToString(CultureInfo.InvariantCulture));
+                Cambio();
+                return (IntPtr)1;
+            }
+        }
+        return CallNextHookEx(IntPtr.Zero, n, w, l);
+    }
+
+    void Mandar(Enlace e)
+    {
+        lock (llave)
+        {
+            if (dx == 0 && dy == 0) return;
+            e.Decir("m " + dx + " " + dy + " " + (reloj.ElapsedMilliseconds % 10000000 + 1));
+            dx = dy = 0;
+        }
+    }
+
+    /// <summary>Manda apenas hay movimiento, hasta 125 veces por segundo.</summary>
+    void Repartir()
+    {
+        while (true)
+        {
+            hayMovimiento.WaitOne();
+            Enlace e = Vivo();
+            if (afuera && e != null) Mandar(e);
+            Thread.Sleep(8);
+        }
+    }
+
+    static void Pulsar(byte vk, bool baja) { keybd_event(vk, 0, baja ? 0u : 2u, UIntPtr.Zero); }
+
+    /// <summary>
+    /// Ctrl + Enter + número cambia el apartado del celular. El Enter se retiene hasta soltarlo: si no hubo número,
+    /// se le entrega a la aplicación como siempre, y si hubo, no manda ningún mensaje por error.
+    /// </summary>
+    IntPtr MirarTeclas(int n, IntPtr w, IntPtr l)
+    {
+        if (n < 0) return CallNextHookEx(IntPtr.Zero, n, w, l);
+        Tecla k = (Tecla)Marshal.PtrToStructure(l, typeof(Tecla));
+        bool baja = (int)w == 0x100 || (int)w == 0x104;
+        if ((k.marcas & 0x10) != 0) return CallNextHookEx(IntPtr.Zero, n, w, l); // la mandó un programa
+        // Ctrl + AltGr abre y cierra las notificaciones. AltGr manda además un Ctrl falso (código 0x21D), que no cuenta
+        if (k.vk == 0xA2 || k.vk == 0xA3) { if (k.scan != 0x21D) ctrl = baja; }
+        else if (k.vk == 0xA5)
+        {
+            Enlace v = baja && !altGr && ctrl ? Vivo() : null;
+            if (v != null) v.Decir("n");
+            altGr = baja;
+        }
+        if (Panel && !afuera && k.vk == 0x1B)
+        {
+            Enlace v = Vivo();
+            if (v != null) { if (baja) v.Decir("n"); return (IntPtr)1; }
+        }
+        if (afuera && k.vk == 0x1B) { if (baja) Volver(0.5); return (IntPtr)1; }
+        if (!baja && apretadas.Remove(k.vk)) return (IntPtr)1;
+        if (k.vk == 0x0D)
+        {
+            if (sobra) { if (!baja) sobra = false; return (IntPtr)1; } // ya se entregó: se ignora hasta soltarlo
+            if (baja && enter) return (IntPtr)1;
+            if (baja && (GetAsyncKeyState(0x11) & 0x8000) != 0 && Vivo() != null) { enter = true; atajo = false; return (IntPtr)1; }
+            if (!baja && enter)
+            {
+                enter = false;
+                if (!atajo) { Pulsar(0x0D, true); Pulsar(0x0D, false); }
+                return (IntPtr)1;
+            }
+        }
+        else if (enter && (k.vk == 0x11 || k.vk == 0xA2 || k.vk == 0xA3) && !baja)
+        {
+            enter = false; // soltó Ctrl antes que Enter
+            sobra = true;
+            if (atajo) return CallNextHookEx(IntPtr.Zero, n, w, l);
+            Pulsar(0x0D, true);
+            Pulsar(0x0D, false);
+            Pulsar((byte)k.vk, false);
+            return (IntPtr)1;
+        }
+        else if (enter)
+        {
+            int num = k.vk >= 0x31 && k.vk <= 0x37 ? (int)k.vk - 0x30 : k.vk >= 0x61 && k.vk <= 0x67 ? (int)k.vk - 0x60 : 0;
+            if (num > 0)
+            {
+                Enlace e = Vivo();
+                if (baja && e != null) e.Decir("{\"t\":\"pagina\",\"n\":" + num + "}");
+                atajo = true;
+                return (IntPtr)1;
+            }
+        }
+        if (baja && afuera && !enter && Teclear(k)) { apretadas.Add(k.vk); return (IntPtr)1; }
+        return CallNextHookEx(IntPtr.Zero, n, w, l);
+    }
+
+    [DllImport("user32.dll")] static extern short GetKeyState(int k);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p);
+    [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint hilo);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ToUnicodeEx(uint vk, uint scan, byte[] estado, StringBuilder s, int n, uint marcas, IntPtr idioma);
+
+    static bool Esta(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+    /// <summary>Con el cursor en el celular, lo que se escribe va al celular. Devuelve true si la tecla se usó.</summary>
+    bool Teclear(Tecla k)
+    {
+        Enlace e = Vivo();
+        if (e == null || (k.vk >= 0x10 && k.vk <= 0x14) || (k.vk >= 0xA0 && k.vk <= 0xA5)) return false;
+        bool ctrl = Esta(0x11), alt = Esta(0x12), may = Esta(0x10), altGr = Esta(0xA5) || (ctrl && alt);
+        if (Esta(0x5B) || Esta(0x5C) || k.vk == 0x5B || k.vk == 0x5C || (alt && !altGr)) return false; // atajos de Windows
+        string con = (ctrl && !altGr ? "c" : "") + (may ? "s" : "");
+        int a = k.vk == 0x08 ? 67 : k.vk == 0x0D ? 66 : k.vk == 0x2E ? 112 : k.vk == 0x25 ? 21 : k.vk == 0x26 ? 19 : k.vk == 0x27 ? 22 : k.vk == 0x28 ? 20 : k.vk == 0x24 ? 122 : k.vk == 0x23 ? 123 : 0;
+        if (a != 0) { e.Decir("t " + a + " " + con); return true; }
+        if (ctrl && !altGr)
+        {
+            if (k.vk == 0x56) { Pegar(); return true; }                 // Ctrl+V pega lo copiado en la PC
+            if ("ACXZ".IndexOf((char)k.vk) < 0) return false;
+            e.Decir("t " + (29 + (int)k.vk - 0x41) + " " + con);
+            return true;
+        }
+        byte[] s = new byte[256];
+        if (may) s[0x10] = 0x80;
+        if (altGr) s[0x11] = s[0x12] = 0x80;
+        if ((GetKeyState(0x14) & 1) != 0) s[0x14] = 1;
+        StringBuilder t = new StringBuilder(8);
+        int n = ToUnicodeEx(k.vk, k.scan, s, t, 8, 0, GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero)));
+        if (n < 0) return true; // tilde: espera la letra que sigue
+        if (n == 0 || t.Length == 0 || char.IsControl(t[0])) return false;
+        e.Decir("k" + t.ToString(0, Math.Min(n, t.Length)));
+        return true;
+    }
+
+    public void Volver(double x)
+    {
+        if (!afuera) return;
+        afuera = false;
+        SetCursorPos((int)(Izquierda + ancho * Math.Max(0, Math.Min(1, x))), m.Bottom - 14);
+        Enlace e = enlace();
+        if (e != null) { e.Cede = false; e.Decir("x"); }
+        Cambio();
+    }
+}
+
+// ---------- ventana ----------
+
+class Programa : Application
+{
+    const string Vista = @"
+<Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+  Title='Calex Desk' Width='780' Height='500' MinWidth='640' MinHeight='420' WindowStartupLocation='CenterScreen' Background='#0D0C0B' Foreground='White' FontFamily='Segoe UI Variable Text, Segoe UI' FontSize='15' AllowDrop='True' UseLayoutRounding='True'>
+  <Window.Resources>
+    <Style TargetType='Button'>
+      <Setter Property='Foreground' Value='White'/><Setter Property='Background' Value='#2A2826'/><Setter Property='Padding' Value='16,10'/><Setter Property='Cursor' Value='Hand'/>
+      <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
+        <Border x:Name='b' CornerRadius='10' Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}' BorderThickness='2' BorderBrush='Transparent'><ContentPresenter HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='Center'/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.86'/></Trigger>
+          <Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.68'/></Trigger>
+          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='White'/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+  <Grid Margin='26,22'>
+    <Grid.ColumnDefinitions><ColumnDefinition Width='236'/><ColumnDefinition Width='26'/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <DockPanel>
+      <TextBlock DockPanel.Dock='Top' Text='Tus celulares' FontSize='22' FontWeight='SemiBold' Margin='0,0,0,12'/>
+      <StackPanel DockPanel.Dock='Bottom'>
+        <CheckBox x:Name='cursor' Foreground='White' VerticalContentAlignment='Center'><TextBlock x:Name='cursorTexto' TextWrapping='Wrap' Margin='8,0,0,0'/></CheckBox>
+        <TextBlock Foreground='#B8B2A8' FontSize='13' TextWrapping='Wrap' Margin='0,12,0,0' Text='Ctrl + Enter + número cambia el apartado del celular, en el orden en que los deslizás. El 1 es el robot. Ctrl + AltGr abre las notificaciones y la rueda las pasa.'/>
+      </StackPanel>
+      <StackPanel>
+        <StackPanel x:Name='telefonos'/>
+        <TextBlock x:Name='estado' Foreground='#B8B2A8' TextWrapping='Wrap' Margin='0,6,0,0'/>
+        <Button x:Name='vincular' Content='Vincular un celular' Margin='0,14,0,0' HorizontalAlignment='Left'/>
+      </StackPanel>
+    </DockPanel>
+    <Grid Grid.Column='2'>
+      <Grid.RowDefinitions><RowDefinition Height='190'/><RowDefinition/></Grid.RowDefinitions>
+      <Border x:Name='zona' CornerRadius='18' Background='#1B1917'>
+        <StackPanel VerticalAlignment='Center' HorizontalAlignment='Center'>
+          <TextBlock x:Name='zonaTexto' Text='Soltá archivos acá' FontSize='24' FontWeight='SemiBold' HorizontalAlignment='Center'/>
+          <TextBlock Text='Llegan al celular por Bluetooth' Foreground='#B8B2A8' HorizontalAlignment='Center' Margin='0,4,0,16'/>
+          <Button x:Name='elegir' Content='Elegir archivos' Background='#F2E6CE' Foreground='#141210' FontWeight='SemiBold' HorizontalAlignment='Center'/>
+        </StackPanel>
+      </Border>
+      <DockPanel Grid.Row='1' Margin='0,18,0,0'>
+        <DockPanel DockPanel.Dock='Top' Margin='0,0,0,8'>
+          <Button x:Name='carpeta' DockPanel.Dock='Right' Content='Abrir recibidos' Padding='12,6' FontSize='13'/>
+          <TextBlock Text='Archivos' FontSize='17' FontWeight='SemiBold' VerticalAlignment='Center'/>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility='Auto'><StackPanel x:Name='lista'/></ScrollViewer>
+      </DockPanel>
+    </Grid>
+  </Grid>
+</Window>";
+
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int t);
+
+    static readonly string Guardado = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CalexDesk", "celular.txt");
+    static readonly string Recibidos = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Calex");
+
+    Window v;
+    volatile Enlace enlace;
+    volatile Telefono elegido;
+    Cursor cursor;
+    readonly Medidor medidor = new Medidor();
+    readonly Suena suena = new Suena();
+    readonly AutoResetEvent timbre = new AutoResetEvent(false);
+    readonly Dictionary<string, TextBlock> filas = new Dictionary<string, TextBlock>();
+
+    T E<T>(string n) where T : class { return v.FindName(n) as T; }
+    void Aca(Action a) { Dispatcher.BeginInvoke(a); }
+
+    [STAThread] static void Main()
+    {
+        bool nuevo;
+        using (new Mutex(true, "CalexDesk-PC", out nuevo)) { if (nuevo) new Programa().Run(); }
+    }
+
+    protected override void OnStartup(StartupEventArgs a)
+    {
+        v = (Window)XamlReader.Parse(Vista);
+        v.SourceInitialized += delegate
+        {
+            IntPtr h = new WindowInteropHelper(v).Handle;
+            int si = 1;
+            DwmSetWindowAttribute(h, 20, ref si, 4); // barra de título oscura
+        };
+        cursor = new Cursor(delegate { return enlace; });
+        E<TextBlock>("cursorTexto").Text = "Pasar el cursor al celular por el medio del borde de abajo del " + cursor.Monitor;
+        CheckBox c = E<CheckBox>("cursor");
+        c.Checked += delegate { cursor.Activo = true; };
+        c.Unchecked += delegate { cursor.Activo = false; };
+        c.IsChecked = true;
+        cursor.Cambio = delegate { Aca(Pintar); };
+        cursor.Pegar = delegate
+        {
+            Aca(delegate
+            {
+                string t = "";
+                try { t = Clipboard.GetText(); } catch (Exception) { } // otro programa lo está usando
+                Enlace e = enlace;
+                if (e != null && t != "") e.Decir("k" + t.Substring(0, Math.Min(20000, t.Length)));
+            });
+        };
+        E<Button>("elegir").Click += delegate
+        {
+            OpenFileDialog d = new OpenFileDialog { Multiselect = true, Title = "Elegir archivos para el celular" };
+            if (d.ShowDialog(v) == true) Enviar(d.FileNames);
+        };
+        E<Button>("vincular").Click += delegate { Process.Start("ms-settings:bluetooth"); };
+        E<Button>("carpeta").Click += delegate { Directory.CreateDirectory(Recibidos); Process.Start("explorer.exe", "\"" + Recibidos + "\""); };
+        v.DragEnter += delegate(object o, DragEventArgs e) { E<TextBlock>("zonaTexto").Text = "Soltá para enviar"; };
+        v.DragLeave += delegate { E<TextBlock>("zonaTexto").Text = "Soltá archivos acá"; };
+        v.DragOver += delegate(object o, DragEventArgs e) { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
+        v.Drop += delegate(object o, DragEventArgs e) { E<TextBlock>("zonaTexto").Text = "Soltá archivos acá"; Enviar(e.Data.GetData(DataFormats.FileDrop) as string[]); };
+        v.Activated += delegate { Buscar(); };
+        v.Closed += delegate { cursor.Volver(0.5); medidor.Parar(); Environment.Exit(0); };
+        Buscar();
+        v.Show();
+        new Thread(Conectar) { IsBackground = true }.Start();
+        new Thread(Contar) { IsBackground = true }.Start();
+        new Thread(delegate() { suena.Seguir(delegate { return cursor.Afuera ? null : enlace; }); }) { IsBackground = true }.Start();
+    }
+
+    void Buscar()
+    {
+        List<Telefono> l;
+        try { l = Bt.Vinculados(); } catch (Exception) { l = new List<Telefono>(); }
+        StackPanel s = E<StackPanel>("telefonos");
+        s.Children.Clear();
+        if (elegido == null)
+        {
+            string g = File.Exists(Guardado) ? File.ReadAllText(Guardado).Trim() : "";
+            foreach (Telefono t in l) if (t.Direccion.ToString() == g) elegido = t;
+            if (elegido == null && l.Count == 1) elegido = l[0];
+            timbre.Set();
+        }
+        foreach (Telefono t in l)
+        {
+            Telefono este = t;
+            Button b = new Button { Content = t.Nombre, Margin = new Thickness(0, 0, 0, 8), HorizontalContentAlignment = HorizontalAlignment.Left, Tag = t };
+            b.Click += delegate
+            {
+                elegido = este;
+                Directory.CreateDirectory(Path.GetDirectoryName(Guardado));
+                File.WriteAllText(Guardado, este.Direccion.ToString());
+                Enlace e = enlace;
+                if (e != null) e.Cerrar();
+                timbre.Set();
+                Pintar();
+            };
+            s.Children.Add(b);
+        }
+        Pintar();
+    }
+
+    void Pintar()
+    {
+        Telefono t = elegido;
+        foreach (Button b in E<StackPanel>("telefonos").Children)
+        {
+            bool este = t != null && ((Telefono)b.Tag).Direccion == t.Direccion;
+            b.Background = este ? new SolidColorBrush(Color.FromRgb(0x4A, 0x43, 0x38)) : new SolidColorBrush(Color.FromRgb(0x1B, 0x19, 0x17));
+        }
+        Enlace e = enlace;
+        E<TextBlock>("estado").Text = t == null ? "Vinculá el celular por Bluetooth y elegilo acá."
+            : e == null ? "Buscando " + t.Nombre + "… En el celular abrí Calex Desk, entrá a Ajustes → PC y elegí esta PC."
+            : cursor.Afuera ? "El cursor y el teclado están en el celular. Subí el cursor o apretá Esc para traerlos." : "Conectado";
+    }
+
+    void Enviar(string[] l)
+    {
+        if (l == null) return;
+        Enlace e = enlace;
+        if (e == null) { Anotar("aviso", "Primero conectá un celular.", true); return; }
+        foreach (string r in l)
+            if (File.Exists(r)) { Anotar("s" + Path.GetFileName(r), Path.GetFileName(r) + " · en espera", false); e.Archivo(r); }
+            else Anotar("s" + Path.GetFileName(r), Path.GetFileName(r) + " es una carpeta. Comprimila y mandala como .zip.", true);
+    }
+
+    void Anotar(string clave, string texto, bool error)
+    {
+        TextBlock t;
+        if (!filas.TryGetValue(clave, out t))
+        {
+            filas[clave] = t = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 5, 0, 5) };
+            E<StackPanel>("lista").Children.Insert(0, t);
+        }
+        t.Text = texto;
+        t.ToolTip = texto;
+        t.Foreground = error ? new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x80)) : Brushes.White;
+    }
+
+    /// <summary>Busca al celular hasta encontrarlo y vuelve a empezar si se corta.</summary>
+    void Conectar()
+    {
+        while (true)
+        {
+            Telefono t = elegido;
+            if (t == null) { timbre.WaitOne(); continue; }
+            Socket s = null;
+            try
+            {
+                s = new Socket((AddressFamily)32, SocketType.Stream, (ProtocolType)3);
+                s.Connect(new PuntoBt(t.Direccion));
+                Enlace e = new Enlace(new NetworkStream(s, true)) { Carpeta = Recibidos };
+                ManualResetEvent fin = new ManualResetEvent(false);
+                e.Texto = delegate(string m)
+                {
+                    double x;
+                    if (m == "f 1" || m == "f 0") { cursor.Hay = m == "f 1"; if (!cursor.Hay) { cursor.Panel = false; cursor.Volver(0.5); } }
+                    else if (m == "p 1" || m == "p 0") cursor.Panel = m == "p 1";
+                    else if (m.StartsWith("o ")) suena.Orden(m.Substring(2));
+                    else if (m.StartsWith("u ") && System.Text.RegularExpressions.Regex.IsMatch(m.Substring(2), @"^(spotify:(playlist|album|artist):[A-Za-z0-9]{10,40}|https://music\.youtube\.com/playlist\?list=[A-Za-z0-9_-]{10,80})$"))
+                        try { Process.Start(m.Substring(2)); } catch (Exception) { Aca(delegate { Anotar("aviso", "No hay ninguna app para abrir esa playlist.", true); }); }
+                    else if (m.StartsWith("s ") && double.TryParse(m.Substring(2), NumberStyles.Float, CultureInfo.InvariantCulture, out x)) cursor.Volver(x);
+                };
+                e.Avance = delegate(string n, bool sale, int p) { Aca(delegate { Anotar((sale ? "s" : "r") + n, n + (sale ? " · enviando " : " · recibiendo ") + p + " %", false); }); };
+                e.Fin = delegate(string n, bool sale, string error) { Aca(delegate { Anotar((sale ? "s" : "r") + n, n + " · " + (error ?? (sale ? "enviado" : "recibido")), error != null); }); };
+                e.Cerrado = delegate { cursor.Hay = cursor.Panel = false; cursor.Volver(0.5); fin.Set(); };
+                enlace = e;
+                e.Empezar();
+                Aca(Pintar);
+                fin.WaitOne();
+                enlace = null;
+                Aca(Pintar);
+            }
+            catch (Exception x)
+            {
+                if (s != null) s.Close();
+                if (!(x is SocketException)) Aca(delegate { Anotar("aviso", "Bluetooth: " + x.Message, true); });
+            }
+            timbre.WaitOne(5000);
+        }
+    }
+
+    /// <summary>Le cuenta al celular cómo está la PC. Solo mide mientras hay conexión.</summary>
+    void Contar()
+    {
+        bool midiendo = false;
+        while (true)
+        {
+            Enlace e = enlace;
+            if (e != null && !midiendo) medidor.Empezar();
+            if (e == null && midiendo) medidor.Parar();
+            midiendo = e != null;
+            if (midiendo) try { string m = medidor.Leer(); if (!cursor.Afuera) e.Decir(m); } catch (Exception x) { Debug.WriteLine(x); }
+            Thread.Sleep(1500);
+        }
+    }
+}
