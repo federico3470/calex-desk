@@ -27,9 +27,11 @@ import org.json.JSONObject;
  */
 @SuppressLint({ "ViewConstructor", "SetJavaScriptEnabled" })
 final class PagCalex extends FrameLayout {
-    /** Agrega el archivo elegido al próximo mensaje, sin tocar la interfaz. */
-    private static final String ANTES = "(function(){var f=window.fetch;window.fetch=function(u,o){var a=window.__adjunto;"
-        + "if(a&&u==='/chat'&&o&&o.body){window.__adjunto=null;var b=JSON.parse(o.body);if(a.docs)b.docs=a.docs;if(a.images)b.images=a.images;b.live=false;o=Object.assign({},o,{body:JSON.stringify(b)})}"
+    /** Agrega el archivo elegido y lo que Calex recuerda de vos al próximo mensaje, sin tocar la interfaz. */
+    private static final String ANTES = "(function(){var f=window.fetch;window.fetch=function(u,o){"
+        + "if(/(^|\\/)chat$/.test(String(u))&&o&&typeof o.body==='string'){try{var b=JSON.parse(o.body),a=window.__adjunto,m=JSON.parse(window.CalexNative.memoria(b.message||''));"
+        + "if(a){window.__adjunto=null;if(a.docs)b.docs=a.docs;if(a.images)b.images=a.images;b.live=false}"
+        + "if(m.length)b.docs=(b.docs||[]).concat(m);o=Object.assign({},o,{body:JSON.stringify(b)})}catch(e){}}"
         + "return f.call(window,u,o)}})();";
 
     private final Principal p;
@@ -65,6 +67,9 @@ final class PagCalex extends FrameLayout {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView v, String u) {
                 lista = true;
+                int t = tono;
+                tono = -1;
+                if (t != -1) post(() -> tono(t)); // al recargar se pierde: se vuelve a poner
                 if (!pendiente.isEmpty()) v.evaluateJavascript(pendiente, null);
                 pendiente = "";
             }
@@ -128,7 +133,28 @@ final class PagCalex extends FrameLayout {
         }
     }
 
-    void salir() {
+    private int tono = -1;
+
+    /**
+     * Calex toma el color de la música (o el que elegiste): una luz suave del color arriba y abajo, y el mismo tono
+     * en el cursor, las selecciones y los controles. Se pone encima de su interfaz sin tocarla. Cero lo saca.
+     */
+    void tono(int c) {
+        if (c == tono) return;
+        tono = c;
+        if (web == null || !lista) return; // se pone cuando termine de cargar
+        String css = "";
+        if (c != 0) {
+            String rgb = ((c >> 16) & 255) + "," + ((c >> 8) & 255) + "," + (c & 255), hex = String.format("#%06X", c & 0xFFFFFF);
+            css = ":root{--calex-desk-tono:" + hex + ";accent-color:" + hex + ";caret-color:" + hex + "}"
+                + "::selection{background:rgba(" + rgb + ",.35)}"
+                + "html::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:2147483646;mix-blend-mode:screen;transition:background .7s;"
+                + "background:radial-gradient(90% 60% at 12% -8%,rgba(" + rgb + ",.26),transparent 70%),radial-gradient(80% 55% at 100% 108%,rgba(" + rgb + ",.18),transparent 70%)}";
+        }
+        js("(function(t){var s=document.getElementById('calexDeskTono');if(!s){s=document.createElement('style');s.id='calexDeskTono';document.head.appendChild(s)}s.textContent=t})(" + JSONObject.quote(css) + ")");
+    }
+
+        void salir() {
         ponerGalleta("");
         if (web != null) cargar();
     }
@@ -227,6 +253,10 @@ final class PagCalex extends FrameLayout {
         }
         @JavascriptInterface public void say(String texto) { post(() -> p.voz.decir(texto, () -> js("window.__ttsEnd&&window.__ttsEnd()"))); }
         @JavascriptInterface public void sayStop() { post(() -> { if (!oyendo) { p.voz.callar(); p.vigilar(); } }); }
+        /** Atiende «acordate que…» y «olvidate de…» y devuelve la memoria para mandar con el mensaje. */
+        @JavascriptInterface public String memoria(String mensaje) {
+            return Memoria.docs(p, mensaje, null).toString();
+        }
         @JavascriptInterface public void openExternal(String u) { post(() -> { if (u.startsWith("https://")) p.abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); }); }
     }
 }

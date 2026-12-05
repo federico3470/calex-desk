@@ -54,6 +54,14 @@ final class PagAjustes extends FrameLayout {
         if (p.calex.dentro()) fila(p.calex.cuenta().isEmpty() ? "Tu cuenta" : p.calex.cuenta(), "Salir", () ->
             new Hoja(p, "¿Salir de Calex?", "Tus charlas quedan guardadas en tu cuenta.").peligro(null, "Salir de la cuenta", () -> p.calex.salir(() -> { p.charla.salir(); armar(); })).mostrar());
         else fila("Entrar a Calex", "", p::entrar);
+        int guardados = Memoria.datos(p).size();
+        fila("Lo que Calex recuerda", guardados == 0 ? "Nada" : guardados == 1 ? "1 dato" : guardados + " datos", this::memoria);
+        llave("Calex con el color de la música", "calexTono", true, p::musica);
+
+        grupo(izq, "PC", "Lo copiado viaja entre la PC y los dos celulares. Las contraseñas no salen del celular.");
+        llave("Notificaciones en la PC", "avisosPc", true, () -> { if (p.pref.getBoolean("avisosPc", true) && !Musica.permitido(p)) p.pedirMusica(); });
+        llave("Compartir lo copiado", "portapapeles", true, null);
+        fila("Control de la PC", p.central.conPc() ? "Conectada" : p.central.sePuedePrender() ? "Prender" : "", p::controlPc);
 
         grupo(izq, "Permisos", null);
         permiso("Ver la música que suena", Musica.permitido(p), p::pedirMusica);
@@ -81,6 +89,8 @@ final class PagAjustes extends FrameLayout {
         grupo(der, "Pantalla", "Variable usa " + Equipo.hz(p) + " Hz cuando algo se mueve y baja a lo mínimo del panel cuando queda quieto.");
         fila("Frecuencia", hz[p.pref.getInt("hz", 0)], () -> elegir("Frecuencia", "hz", hz, 0));
         llave("Bajar el brillo a los 5 minutos", "atenuar", false, null);
+        fila("Tamaño de las letras", Ajustes.LETRAS[Ajustes.letra(p)], () -> elegir("Tamaño de las letras", "letras", Ajustes.LETRAS, 1, p::recrear));
+        llave("Vidrio líquido", "vidrio", true, p::recrear);
 
         grupo(der, "Calex Desk para " + Equipo.nombre(p), null);
         fila("Ver la bienvenida", "", p::empezarBienvenida);
@@ -89,7 +99,9 @@ final class PagAjustes extends FrameLayout {
         izq.addView(new View(p), new LinearLayout.LayoutParams(1, p.dp(10)));
     }
 
-    private void elegir(String titulo, String clave, String[] opciones, int defecto) {
+    private void elegir(String titulo, String clave, String[] opciones, int defecto) { elegir(titulo, clave, opciones, defecto, null); }
+
+    private void elegir(String titulo, String clave, String[] opciones, int defecto, Runnable luego) {
         Hoja h = new Hoja(p, titulo, null);
         for (int i = 0; i < opciones.length; i++) {
             int n = i;
@@ -97,8 +109,23 @@ final class PagAjustes extends FrameLayout {
                 p.pref.edit().putInt(clave, n).apply();
                 armar();
                 p.reajustar();
+                if (luego != null) luego.run();
             });
         }
+        h.mostrar();
+    }
+
+    /** Lo que Calex recuerda: tocá un dato para borrarlo. */
+    void memoria() {
+        java.util.List<Memoria.Dato> l = Memoria.datos(p);
+        Hoja h = new Hoja(p, "Lo que Calex recuerda", l.isEmpty() ? "Todavía nada. Decile «Calex, acordate que…» y lo guarda en este celular y en tu " + Equipo.otro(p) + "."
+            : "Se guarda en tus celulares y viaja con cada mensaje. Tocá un dato para borrarlo.");
+        for (int i = l.size() - 1; i >= 0; i--) {
+            Memoria.Dato d = l.get(i);
+            h.opcion(Icono.EQUIS, d.texto, () -> new Hoja(p, "¿Olvidar esto?", d.texto).peligro(null, "Olvidar", () -> { Memoria.quitar(p, d.id); armar(); memoria(); }).mostrar());
+        }
+        h.opcion(Icono.MAS, "Agregar un dato", () -> new Hoja(p, "Algo para que Calex recuerde", null)
+            .campo("Por ejemplo: mi cumpleaños es el 5 de mayo", "", "Guardar", t -> { Memoria.agregar(p, t); armar(); p.avisar("Calex ya lo sabe"); }).mostrar());
         h.mostrar();
     }
 

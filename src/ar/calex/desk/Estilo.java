@@ -31,6 +31,8 @@ final class Estilo {
     private static final Typeface NORMAL = Typeface.create("sans-serif", Typeface.NORMAL);
     private static final Typeface MEDIA = Typeface.create(NORMAL, 600, false), FUERTE = Typeface.create(NORMAL, 700, false);
     private static int acento = 0xFFF2E6CE, meta;
+    /** Vidrio líquido: tarjetas translúcidas con brillo en el borde. Se puede apagar en Ajustes. */
+    static boolean vidrio = true;
     private static ValueAnimator cambio;
 
     static int color(int c) {
@@ -168,8 +170,9 @@ final class Estilo {
     static Drawable fila(Context c, int normal, int tocada, float radio) { return new Fondo(normal, tocada, dp(c, radio)); }
 
     static final class Fondo extends Drawable {
-        private final Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG), borde = new Paint(Paint.ANTI_ALIAS_FLAG), luz = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int normal, tocada;
+        private final float d = android.content.res.Resources.getSystem().getDisplayMetrics().density;
         private final float radio;
         private boolean toca;
         private Path forma = new Path();
@@ -183,6 +186,14 @@ final class Estilo {
         @Override protected void onBoundsChange(Rect r) {
             forma = esquina(r.width(), r.height(), radio);
             forma.offset(r.left, r.top);
+            if (r.height() <= 0) return;
+            // el brillo de arriba y el reflejo del borde, como una gota de vidrio
+            luz.setShader(new android.graphics.LinearGradient(0, r.top, 0, r.top + Math.min(r.height(), 140 * d),
+                0x24FFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP));
+            borde.setStyle(Paint.Style.STROKE);
+            borde.setStrokeWidth(Math.max(1, d));
+            borde.setShader(new android.graphics.LinearGradient(r.left, r.top, r.right, r.bottom,
+                new int[] { 0x73FFFFFF, 0x14FFFFFF, 0x0AFFFFFF, 0x33FFFFFF }, new float[] { 0, 0.35f, 0.65f, 1 }, android.graphics.Shader.TileMode.CLAMP));
         }
         @Override public boolean isStateful() { return normal != tocada; }
         @Override protected boolean onStateChange(int[] s) {
@@ -196,8 +207,16 @@ final class Estilo {
         @Override public void draw(Canvas c) {
             int k = toca ? tocada : normal;
             if (k == NADA) return;
-            pincel.setColor(color(k));
+            boolean cristal = vidrio && (k == TARJETA || k == TARJETA2 || k == TARJETA3);
+            int base = color(k);
+            pincel.setColor(cristal ? (base & 0xFFFFFF) | (k == TARJETA ? 0xA6000000 : 0xB8000000) : base);
             c.drawPath(forma, pincel);
+            if (!cristal) return;
+            c.drawPath(forma, luz);
+            c.save();
+            c.clipPath(forma);
+            c.drawPath(forma, borde);
+            c.restore();
         }
         @Override public void getOutline(Outline o) { o.setRoundRect(getBounds(), Math.min(radio, getBounds().height() / 2f)); }
         @Override public void setAlpha(int a) { }

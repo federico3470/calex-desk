@@ -33,6 +33,10 @@ final class PagMusica extends FrameLayout {
     private Musica.Tema tema;
     private final Letra letra;
     private final TextView canta, sigue;
+    private final LinearLayout grande;
+    private final TextView[] coro = new TextView[5];
+    private static final float[] TAMANOS = { 1f, 1.3f, 1.6f };
+    private static final String[] NOMBRES_TAMANO = { "Normal", "Grande", "Enorme" };
     private int renglon = -9;
     private boolean visible, sonaba;
 
@@ -104,26 +108,94 @@ final class PagMusica extends FrameLayout {
         permiso = p.botonLleno("Permitir ver la música", p::pedirMusica);
         vacio.addView(permiso, new LinearLayout.LayoutParams(-2, -2));
         addView(vacio, new LayoutParams(-1, -1));
+
+        // la letra en pantalla completa, como un karaoke: tocala para volver
+        grande = new LinearLayout(p);
+        grande.setOrientation(LinearLayout.VERTICAL);
+        grande.setGravity(Gravity.CENTER);
+        for (int i = 0; i < coro.length; i++) {
+            coro[i] = Estilo.texto(p, "", 20, i == 2 ? Estilo.TEXTO : Estilo.TEXTO3, i == 2 ? 700 : 600);
+            coro[i].setGravity(Gravity.CENTER);
+            coro[i].setMaxLines(2);
+            coro[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
+            coro[i].setShadowLayer(p.dp(8), 0, 0, 0x99000000);
+            grande.addView(coro[i], new LinearLayout.LayoutParams(-1, -2));
+        }
+        grande.setVisibility(GONE);
+        grande.setContentDescription("Letra en pantalla completa. Tocá para volver.");
+        grande.setOnClickListener(v -> { p.pref.edit().putInt("letraModo", 0).apply(); renglon = -9; mostrarLetra(ultimoMs); });
+        addView(grande, new LayoutParams(-1, -1));
+        LayoutParams lm = new LayoutParams(p.dp(44), p.dp(44), Gravity.TOP | Gravity.END);
+        lm.rightMargin = p.dp(56);
+        addView(p.redondo(Icono.LETRA, "Opciones de la letra", Estilo.ACENTO, Estilo.TARJETA2, this::menuLetra), lm);
         addView(p.redondo(Icono.LISTA, "Mis playlists", Estilo.ACENTO, Estilo.TARJETA2, p.listas::abrir), new LayoutParams(p.dp(44), p.dp(44), Gravity.TOP | Gravity.END));
     }
 
     private View avance() { return avance; }
 
     /** Dos renglones: el que se canta y el que sigue. Sin letra no ocupan lugar. */
+    private long ultimoMs;
+
     private void mostrarLetra(long ms) {
-        boolean si = letra().hay() && p.pref.getBoolean("letra", true);
-        if (canta.getVisibility() != (si ? VISIBLE : GONE)) {
-            canta.setVisibility(si ? VISIBLE : GONE);
-            sigue.setVisibility(si ? VISIBLE : GONE);
+        ultimoMs = ms;
+        boolean si = letra().hay() && p.pref.getBoolean("letra", true), enGrande = si && tema != null && p.pref.getInt("letraModo", 0) == 1;
+        if (canta.getVisibility() != (si && !enGrande ? VISIBLE : GONE)) {
+            canta.setVisibility(si && !enGrande ? VISIBLE : GONE);
+            sigue.setVisibility(si && !enGrande ? VISIBLE : GONE);
         }
-        int i = si ? letra().renglon(ms) : -9;
+        if (grande.getVisibility() != (enGrande ? VISIBLE : GONE)) {
+            grande.setVisibility(enGrande ? VISIBLE : GONE);
+            if (tema != null) todo.setVisibility(enGrande ? INVISIBLE : VISIBLE);
+            renglon = -9;
+        }
+        int i = si ? letra().renglon(ms + p.pref.getInt("letraDesfase", 0)) : -9;
         if (i == renglon) return;
         renglon = i;
+        float k = TAMANOS[Math.min(2, p.pref.getInt("letraTam", 1))];
+        if (enGrande) {
+            for (int j = 0; j < coro.length; j++) {
+                String s = letra().en(i + j - 2);
+                coro[j].setText(j == 2 && s.isEmpty() ? "♪" : s);
+                coro[j].setTextSize((j == 2 ? 34 : 22) * k);
+                coro[j].setPadding(0, p.dp(j == 2 ? 14 : 6), 0, p.dp(j == 2 ? 14 : 6));
+            }
+            coro[2].setAlpha(0.35f);
+            coro[2].animate().alpha(1).setDuration(220);
+            return;
+        }
+        canta.setTextSize(20 * k);
+        sigue.setTextSize(16 * k);
         String s = si ? letra().en(i) : "";
         canta.setText(s.isEmpty() && si ? "♪" : s);
         sigue.setText(si ? letra().en(i + 1) : "");
         canta.setAlpha(0.35f);
         canta.animate().alpha(1).setDuration(220);
+    }
+
+    /** Todo lo de la letra en un solo menú. */
+    void menuLetra() {
+        boolean si = p.pref.getBoolean("letra", true);
+        int desfase = p.pref.getInt("letraDesfase", 0), tam = Math.min(2, p.pref.getInt("letraTam", 1));
+        String sinc = desfase == 0 ? "Sincronizada con la canción" : "Corrida " + String.format(Locale.ROOT, "%+.1f", desfase / 1000f).replace('.', ',') + " s";
+        Hoja h = new Hoja(p, "Letra", tema == null ? "Poné una canción para verla." : !letra.hay() && si ? "Esta canción no tiene letra sincronizada todavía." : sinc);
+        h.opcion(Icono.LETRA, si ? "Ocultar la letra" : "Mostrar la letra", () -> { p.pref.edit().putBoolean("letra", !si).apply(); renglon = -9; if (tema != null) poner(tema); mostrarLetra(ultimoMs); });
+        if (si) {
+            boolean enGrande = p.pref.getInt("letraModo", 0) == 1;
+            h.opcion(Icono.MUSICA, enGrande ? "Volver a la tapa del disco" : "Letra en pantalla completa", () -> { p.pref.edit().putInt("letraModo", enGrande ? 0 : 1).apply(); renglon = -9; mostrarLetra(ultimoMs); });
+            h.opcion(null, "Tamaño: " + NOMBRES_TAMANO[tam], () -> { p.pref.edit().putInt("letraTam", (tam + 1) % 3).apply(); renglon = -9; mostrarLetra(ultimoMs); menuLetra(); });
+            h.opcion(null, "La letra va atrasada: adelantar", () -> correr(500));
+            h.opcion(null, "La letra va adelantada: atrasar", () -> correr(-500));
+            if (desfase != 0) h.opcion(null, "Volver a la sincronización original", () -> correr(-desfase));
+        }
+        h.mostrar();
+    }
+
+    private void correr(int ms) {
+        int d = Math.max(-10000, Math.min(10000, p.pref.getInt("letraDesfase", 0) + ms));
+        p.pref.edit().putInt("letraDesfase", d).apply();
+        renglon = -9;
+        mostrarLetra(ultimoMs);
+        p.avisar(d == 0 ? "Letra sincronizada como viene" : "Letra corrida " + String.format(Locale.ROOT, "%+.1f", d / 1000f).replace('.', ',') + " s");
     }
 
     private Letra letra() { return letra; }
@@ -150,7 +222,8 @@ final class PagMusica extends FrameLayout {
 
     void poner(Musica.Tema t) {
         tema = t;
-        todo.setVisibility(t == null ? INVISIBLE : VISIBLE);
+        todo.setVisibility(t == null || grande.getVisibility() == VISIBLE ? INVISIBLE : VISIBLE);
+        if (t == null && grande.getVisibility() == VISIBLE) grande.setVisibility(GONE);
         vacio.setVisibility(t == null ? VISIBLE : GONE);
         halo.poner(t == null ? null : t.arte);
         if (t == null) {

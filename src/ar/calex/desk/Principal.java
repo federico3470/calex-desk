@@ -53,6 +53,9 @@ public class Principal extends Activity implements Central.Vista {
     private Paginas paginas;
     private View lampara;
     private Camara camara;
+    private Rapido menuRapido;
+    private float bajaX, bajaY;
+    private boolean bajando;
     private TextView aviso, subtitulo;
     private Bienvenida bienvenida;
     private Resorte subeAviso;
@@ -72,6 +75,7 @@ public class Principal extends Activity implements Central.Vista {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Estilo.vidrio = Ajustes.de(this).getBoolean("vidrio", true);
         pref = Ajustes.de(this);
         central = Central.de(this);
         calex = new Calex(this);
@@ -262,7 +266,66 @@ public class Principal extends Activity implements Central.Vista {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_UP) tocado(); else acelerar();
         if (a == MotionEvent.ACTION_UP && atento) hilo.post(this::buenDia);
+        if (deslizaMenu(e)) return true;
         return super.dispatchTouchEvent(e);
+    }
+
+    /** Deslizar hacia abajo desde la parte de arriba (en el robot, la música o la PC) baja el menú rápido. */
+    private boolean deslizaMenu(MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            int pg = paginas.pagina();
+            bajando = e.getY() < raiz.getHeight() * 0.4f && (pg == CARA || pg == MUSICA || pg == PC) && menuRapido == null && hojas.isEmpty()
+                && bloqueo == null && panel == null && bienvenida == null && lampara == null && camara == null;
+            bajaX = e.getX();
+            bajaY = e.getY();
+            return false;
+        }
+        if (!bajando) return false;
+        if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) { bajando = false; return false; }
+        float dx = e.getX() - bajaX, dy = e.getY() - bajaY;
+        if (Math.abs(dx) > dp(30) && Math.abs(dx) > dy) { bajando = false; return false; } // es un cambio de apartado
+        if (dy < dp(56) || dy < Math.abs(dx) * 2) return false;
+        bajando = false;
+        MotionEvent c = MotionEvent.obtain(e);
+        c.setAction(MotionEvent.ACTION_CANCEL);
+        super.dispatchTouchEvent(c);
+        c.recycle();
+        abrirMenuRapido();
+        return true;
+    }
+
+    void abrirMenuRapido() {
+        if (menuRapido != null || bloqueo != null || bienvenida != null) return;
+        Estilo.golpe(raiz);
+        menuRapido = new Rapido(this);
+        raiz.addView(menuRapido, raiz.indexOfChild(aviso), new FrameLayout.LayoutParams(-1, -1));
+        menuRapido.mostrar();
+        desenfocar();
+    }
+
+    void quitarRapido(Rapido r) {
+        raiz.removeView(r);
+        if (menuRapido == r) menuRapido = null;
+        desenfocar();
+    }
+
+    /** Vidrio líquido: con un menú abierto, lo de atrás se ve borroso a través de él. */
+    private void desenfocar() {
+        if (Build.VERSION.SDK_INT < 31) return;
+        boolean si = Estilo.vidrio && (menuRapido != null || !hojas.isEmpty());
+        float r = dp(22);
+        paginas.setRenderEffect(si ? android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP) : null);
+    }
+
+    /** Cambió el tamaño de letra o el vidrio: se arma la pantalla de nuevo. */
+    void recrear() { hilo.postDelayed(this::recreate, 350); }
+
+    /** Letras grandes en toda la app: se agranda la escala de letra de Android solo para Calex Desk. */
+    @Override protected void attachBaseContext(android.content.Context b) {
+        android.content.res.Configuration c = new android.content.res.Configuration(b.getResources().getConfiguration());
+        c.fontScale *= Ajustes.ESCALA[Ajustes.letra(b)];
+        super.attachBaseContext(b.createConfigurationContext(c));
     }
 
     private void tocado() {
@@ -279,7 +342,7 @@ public class Principal extends Activity implements Central.Vista {
         if (s > 0) hilo.postDelayed(ocio, s * 1000L);
     }
 
-    private boolean ocupado() { return bloqueo != null || panel != null || bienvenida != null || lampara != null || camara != null || !hojas.isEmpty() || tecladoAbierto || charla.ocupado() || archivos.ocupado(); }
+    private boolean ocupado() { return menuRapido != null || bloqueo != null || panel != null || bienvenida != null || lampara != null || camara != null || !hojas.isEmpty() || tecladoAbierto || charla.ocupado() || archivos.ocupado(); }
 
     private void ocioso() {
         if (ocupado()) { programarOcio(); return; }
@@ -302,6 +365,7 @@ public class Principal extends Activity implements Central.Vista {
             tono = tonoTapa;
         }
         Estilo.tenir(raiz, tono);
+        charla.tono(pref.getBoolean("calexTono", true) ? tono : 0); // Calex también toma el color
         if (suena != sonaba) {
             sonaba = suena;
             vigilar();
@@ -678,6 +742,43 @@ public class Principal extends Activity implements Central.Vista {
         });
     }
 
+    /** Prender, bloquear, suspender, reiniciar o apagar la PC. Con la PC apagada solo queda prenderla. */
+    void controlPc() {
+        String nombre = central.pcNombre().isEmpty() ? "tu PC" : central.pcNombre();
+        if (central.conPc()) {
+            new Hoja(this, "Control de " + nombre, "Conectada por Bluetooth.")
+                .opcion(Icono.PC, "Bloquear", () -> { central.controlar("bloquear"); avisar("PC bloqueada"); })
+                .opcion(null, "Subir el volumen", () -> central.controlar("subir"))
+                .opcion(null, "Bajar el volumen", () -> central.controlar("bajar"))
+                .opcion(null, "Suspender", () -> confirmar("¿Suspender " + nombre + "?", "Se puede volver a prender desde acá si tiene Wake on LAN.", "Suspender", "suspender"))
+                .opcion(null, "Reiniciar", () -> confirmar("¿Reiniciar " + nombre + "?", "Lo que no hayas guardado se pierde.", "Reiniciar", "reiniciar"))
+                .peligro(Icono.PODER, "Apagar", () -> confirmar("¿Apagar " + nombre + "?", "Lo que no hayas guardado se pierde. Después la podés prender desde acá.", "Apagar", "apagar"))
+                .mostrar();
+            return;
+        }
+        Hoja h = new Hoja(this, "Prender " + nombre, central.sePuedePrender()
+            ? "El celular le manda una señal por el Wi-Fi de tu casa. Tiene que estar conectado a la misma red que la PC."
+            : "Abrí Calex Desk en la PC y conectala una vez: así el celular aprende cómo prenderla.");
+        if (central.sePuedePrender()) h.opcion(Icono.PODER, "Prender la PC", () -> {
+            avisar("Mandando la señal…");
+            central.prenderPc(e -> {
+                if (e != null) { avisar(e); return; }
+                avisar("Señal enviada. Si en un minuto no prende, revisá Wake on LAN en la PC.");
+                cara.gesto(Cara.SORPRESA);
+            });
+        });
+        h.opcion(Icono.FLECHA, "Cómo prepararla", () -> new Hoja(this, "Para prenderla desde el celular",
+            "1. En la PC, abrí Calex Desk → Configuración → «Preparar para prender desde el celular».\n"
+            + "2. En la BIOS activá «Wake on LAN» (a veces se llama «Power On By PCI-E»).\n"
+            + "3. Conectá la PC al router con cable: por Wi-Fi casi ninguna prende estando apagada.\n"
+            + "4. Apagala desde Inicio o desde acá. Si la desenchufás, se pierde.").mostrar());
+        h.mostrar();
+    }
+
+    private void confirmar(String titulo, String detalle, String accion, String orden) {
+        new Hoja(this, titulo, detalle).peligro(null, accion, () -> { if (!central.controlar(orden)) avisar("La PC se desconectó"); }).mostrar();
+    }
+
     void cerrarCamara() {
         if (camara == null) return;
         camara.terminar();
@@ -838,11 +939,13 @@ public class Principal extends Activity implements Central.Vista {
     void poner(Hoja h) {
         hojas.add(h);
         raiz.addView(h, raiz.indexOfChild(aviso), new FrameLayout.LayoutParams(-1, -1));
+        desenfocar();
     }
 
     void quitar(Hoja h) {
         hojas.remove(h);
         raiz.removeView(h);
+        desenfocar();
     }
 
     EditText campo(String pista) {
@@ -954,6 +1057,7 @@ public class Principal extends Activity implements Central.Vista {
         if (bloqueo != null) bloqueo.ayudar();
         else if (panel != null) cerrarAvisos();
         else if (lampara != null) apagarLampara();
+        else if (menuRapido != null && hojas.isEmpty()) menuRapido.cerrar(null);
         else if (!hojas.isEmpty()) hojas.get(hojas.size() - 1).cerrar(null);
         else if (camara != null) cerrarCamara();
         else if (bienvenida != null) bienvenida.atras();

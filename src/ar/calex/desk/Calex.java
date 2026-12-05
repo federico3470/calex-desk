@@ -54,7 +54,10 @@ final class Calex {
     private final Central central;
     String charla;
 
+    private final Context ctx;
+
     Calex(Context c) {
+        ctx = c.getApplicationContext();
         pref = Ajustes.de(c);
         central = Central.de(c);
     }
@@ -182,7 +185,8 @@ final class Calex {
         JSONObject j = new JSONObject().put("message", mensaje).put("level", voz || r == null ? 30 : 50).put("music", r != null && central.tema() != null);
         if (id != null) j.put("chatId", id);
         if (voz) j.put("live", true);
-        if (docs != null) j.put("docs", docs);
+        if (r != null) docs = Memoria.docs(ctx, mensaje, docs); // lo que Calex recuerda de vos viaja con cada mensaje
+        if (docs != null && docs.length() > 0) j.put("docs", docs);
         if (fotos != null) j.put("images", fotos);
         HttpURLConnection c = abrir("POST", "/chat", j);
         p.con = c;

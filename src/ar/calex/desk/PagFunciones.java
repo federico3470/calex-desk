@@ -13,7 +13,7 @@ import android.widget.TextView;
 /** Funciones ocultas: no aparecen en ningún lado hasta que las agregás. */
 @SuppressLint("ViewConstructor")
 final class PagFunciones extends LinearLayout {
-    static final int BUSCAR = 0, COPIAR = 1, FOCO = 2, SONIDOS = 3, DECIDIR = 4, LAMPARA = 5;
+    static final int BUSCAR = 0, COPIAR = 1, FOCO = 2, SONIDOS = 3, DECIDIR = 4, LAMPARA = 5, CAMARA = 6, CONTROL = 7;
     private static final String[][] QUE = {
         { "Encontrar el otro celular", "Lo hace sonar, aunque esté en silencio", Icono.BT },
         { "Pasar lo copiado", "Lo que copiaste acá se pega en el otro", Icono.HOJA },
@@ -21,6 +21,8 @@ final class PagFunciones extends LinearLayout {
         { "Sonidos 8-bit", "El robot hace ruiditos cuando lo tocás", Icono.MUSICA },
         { "¿Sí o no?", "El robot decide por vos", Icono.CARA },
         { "Lámpara", "Toda la pantalla prendida con tu color", Icono.CALEX },
+        { "Cámara para la PC", "Este celular como cámara web, por Wi-Fi", Icono.CAMARA },
+        { "Control de la PC", "Prenderla, apagarla, bloquearla", Icono.PODER },
     };
 
     private final Principal p;
@@ -47,7 +49,8 @@ final class PagFunciones extends LinearLayout {
         addView(rollo, l);
     }
 
-    static boolean puesta(Context c, int f) { return Ajustes.de(c).getBoolean("funcion" + f, false); }
+    /** Las funciones nuevas vienen puestas; las demás se agregan a mano. */
+    static boolean puesta(Context c, int f) { return Ajustes.de(c).getBoolean("funcion" + f, f >= CAMARA); }
 
     void armar() {
         grilla.removeAllViews();
@@ -112,7 +115,7 @@ final class PagFunciones extends LinearLayout {
         return false;
     }
 
-    private void usar(int i) {
+    void usar(int i) {
         switch (i) {
             case BUSCAR:
                 if (conOtro()) { p.central.sonar(); p.avisar("Tu " + Equipo.otro(p) + " está sonando"); }
@@ -135,7 +138,9 @@ final class PagFunciones extends LinearLayout {
                 p.avisar("Ya está activo: tocá al robot");
                 break;
             case DECIDIR: p.decidir(); break;
-            default: p.prenderLampara();
+            case CAMARA: p.abrirCamara(); break;
+            case CONTROL: p.controlPc(); break;
+            case LAMPARA: p.prenderLampara(); break;
         }
     }
 }
