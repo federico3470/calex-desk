@@ -19,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Calex Desk")]
 [assembly: AssemblyProduct("Calex Desk")]
-[assembly: AssemblyVersion("1.13.0.0")]
+[assembly: AssemblyVersion("1.14.0.0")]
 
 // ---------- Bluetooth ----------
 

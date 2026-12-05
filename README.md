@@ -17,9 +17,21 @@ En [la última versión](https://github.com/federico3470/calex-desk/releases/lat
 2. En cada celular, entrá a Ajustes y elegí el otro celular y la PC.
 3. Abrí `CalexDesk-PC.exe` y elegí el celular.
 
+## Novedades de la 1.14
+
+- **Menú rápido**: deslizá hacia abajo desde arriba (en el robot, la música o la PC). Tiene fichas grandes para Calex, música, letra, cámara, PC, lámpara y concentración.
+- **Menú de letras** en la música: mostrar u ocultar la letra, verla en pantalla completa, elegir el tamaño y adelantarla o atrasarla si no coincide.
+- **Vidrio líquido** y **letras grandes** en toda la app (se cambian en Ajustes → Pantalla).
+- **Calex con el color** de la canción o del que elegiste.
+- **Memoria de Calex**: «Calex, acordate que…» guarda un dato y «Calex, olvidate de…» lo borra. Se ve en Ajustes → Calex, queda en tus celulares y viaja con cada mensaje.
+- **Notificaciones en la PC**, con respuesta desde la PC cuando la app lo permite.
+- **Portapapeles compartido** entre la PC y los dos celulares (las contraseñas no salen del celular).
+- **Cámara para la PC**: el celular manda su cámara por Wi-Fi. Para Zoom, Meet o Discord, usala con la cámara virtual de OBS.
+- **Control de la PC**: bloquear, volumen, suspender, reiniciar, apagar y **prenderla estando apagada** (Wake on LAN: hay que activarlo en la BIOS, tener la PC con cable de red y tocar *Preparar* en la configuración de la app de PC).
+
 ## Compilar
 
-- Celulares: `powershell -File build.ps1 -Version 1.13 -VersionCode 14` (JDK 17 y SDK de Android 34)
+- Celulares: `powershell -File build.ps1 -Version 1.14 -VersionCode 15` (JDK 17 y SDK de Android 34)
 - PC: `powershell -File pc\build.ps1`
 
 El oído del robot usa [Vosk](https://alphacephei.com/vosk) y su modelo en español (Apache 2.0), y [JNA](https://github.com/java-native-access/jna) (Apache 2.0).

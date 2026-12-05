@@ -369,7 +369,7 @@ final class Central implements Enlace.Oyente {
                 return true;
             case "responder": {
                 String k = j.optString("k"), error = Oido.responder(k, j.optString("s"));
-                aPc(error == null ? json("respondido", k) : jsonError(k, error));
+                aPc(jsonError(k, error)); // sin error: la PC cierra el cartel
                 return true;
             }
             case "descartar": Oido.descartar(j.optString("k")); return true;
@@ -382,7 +382,7 @@ final class Central implements Enlace.Oyente {
     }
 
     private static String jsonError(String k, String error) {
-        try { return new JSONObject().put("t", "noRespondido").put("k", k).put("s", error).toString(); } catch (JSONException e) { throw new IllegalStateException(e); }
+        try { return error == null ? new JSONObject().put("t", "respondido").put("k", k).toString() : new JSONObject().put("t", "noRespondido").put("k", k).put("s", error).toString(); } catch (JSONException e) { throw new IllegalStateException(e); }
     }
 
     /** Bloquear, suspender, reiniciar o apagar. */
