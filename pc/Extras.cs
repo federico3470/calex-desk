@@ -564,6 +564,7 @@ class Reproductor : Window
     readonly Button play;
     readonly DispatcherTimer reloj = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) }, chau = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
     bool suena, movida;
+    string cerradoEn; // la canción con la que lo cerraste: no vuelve hasta que cambie
     double pos, dur, ritmo;
     DateTime desde;
     const string Iconos = "Segoe Fluent Icons, Segoe MDL2 Assets";
@@ -635,7 +636,8 @@ class Reproductor : Window
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(-7, -7, 0, 0), Cursor = Cursors.Hand, Opacity = 0, ToolTip = "Ocultar" };
         TextBlock equis = new TextBlock { Text = "✕", FontSize = 10, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         cerrar.Child = equis;
-        cerrar.MouseLeftButtonUp += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; Hide(); };
+        cerrar.MouseLeftButtonUp += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; cerradoEn = titulo.Text + "\n" + artista.Text; reloj.Stop(); Hide(); };
+        cerrar.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; }; // no arrastra la ventana
         capas.Children.Add(cerrar);
         placa = new Border { Child = capas, Margin = new Thickness(10) };
         Content = placa;
@@ -654,7 +656,7 @@ class Reproductor : Window
 
     Button Boton(string glifo, string nombre, double tam, Action a)
     {
-        Button b = new Button { Content = Figura(glifo, tam), Height = 48, Cursor = Cursors.Hand, Foreground = Brushes.White, Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = nombre, HorizontalAlignment = HorizontalAlignment.Center, Width = 64 };
+        Button b = new Button { Content = Figura(glifo, tam), Height = 48, Cursor = Cursors.Hand, Foreground = Brushes.White, Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = nombre, HorizontalAlignment = HorizontalAlignment.Center, Width = 64, Focusable = false, FocusVisualStyle = null };
         System.Windows.Automation.AutomationProperties.SetName(b, nombre);
         FrameworkElementFactory f = new FrameworkElementFactory(typeof(Border));
         f.SetValue(Border.CornerRadiusProperty, new CornerRadius(24));
@@ -700,6 +702,7 @@ class Reproductor : Window
         }
         Reproductor r = uno;
         if (titulo == "") { r.suena = false; r.chau.Start(); return; }
+        if (r.cerradoEn != null) { if (r.cerradoEn == titulo + "\n" + artista) return; r.cerradoEn = null; } // otra canción: vuelve
         r.titulo.Text = titulo;
         r.artista.Text = artista;
         r.origen.Text = (app == "" ? "" : app + " · ") + (equipo == "" ? "celular" : equipo);

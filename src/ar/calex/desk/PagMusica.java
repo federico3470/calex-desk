@@ -89,7 +89,7 @@ final class PagMusica extends FrameLayout {
         canta.setPadding(0, p.dp(8), 0, p.dp(3));
         d.addView(canta, new LinearLayout.LayoutParams(-1, -2));
         d.addView(sigue, new LinearLayout.LayoutParams(-1, -2));
-        letra = new Letra(() -> { renglon = -9; avance().invalidate(); });
+        letra = new Letra(() -> { renglon = -9; avance().invalidate(); post(latido); }); // también con la barra oculta
         LinearLayout.LayoutParams ld = new LinearLayout.LayoutParams(0, -2, 1);
         ld.leftMargin = p.dp(40);
         todo.addView(d, ld);
@@ -136,9 +136,14 @@ final class PagMusica extends FrameLayout {
     /** Dos renglones: el que se canta y el que sigue. Sin letra no ocupan lugar. */
     private long ultimoMs;
 
+    /** En pantalla completa la barra de avance está oculta y no empuja la letra: la empuja este reloj. */
+    private final Runnable latido = () -> { if (tema != null) mostrarLetra(tema.ahora()); };
+
     private void mostrarLetra(long ms) {
         ultimoMs = ms;
         boolean si = letra().hay() && p.pref.getBoolean("letra", true), enGrande = si && tema != null && p.pref.getInt("letraModo", 0) == 1;
+        removeCallbacks(latido);
+        if (enGrande && visible) postDelayed(latido, 200);
         if (canta.getVisibility() != (si && !enGrande ? VISIBLE : GONE)) {
             canta.setVisibility(si && !enGrande ? VISIBLE : GONE);
             sigue.setVisibility(si && !enGrande ? VISIBLE : GONE);
@@ -218,6 +223,7 @@ final class PagMusica extends FrameLayout {
         if (si) pintarRepetir();
         visible = si;
         avance.postInvalidate();
+        if (si) { renglon = -9; post(latido); } else removeCallbacks(latido);
     }
 
     void poner(Musica.Tema t) {
