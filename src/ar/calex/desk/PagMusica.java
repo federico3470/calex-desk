@@ -90,7 +90,6 @@ final class PagMusica extends FrameLayout {
         d.addView(canta, new LinearLayout.LayoutParams(-1, -2));
         d.addView(sigue, new LinearLayout.LayoutParams(-1, -2));
         letra = new Letra(() -> { renglon = -9; avance().invalidate(); });
-        mostrarLetra(0);
         LinearLayout.LayoutParams ld = new LinearLayout.LayoutParams(0, -2, 1);
         ld.leftMargin = p.dp(40);
         todo.addView(d, ld);
@@ -129,6 +128,7 @@ final class PagMusica extends FrameLayout {
         lm.rightMargin = p.dp(56);
         addView(p.redondo(Icono.LETRA, "Opciones de la letra", Estilo.ACENTO, Estilo.TARJETA2, this::menuLetra), lm);
         addView(p.redondo(Icono.LISTA, "Mis playlists", Estilo.ACENTO, Estilo.TARJETA2, p.listas::abrir), new LayoutParams(p.dp(44), p.dp(44), Gravity.TOP | Gravity.END));
+        mostrarLetra(0); // al final: usa todas las vistas de arriba
     }
 
     private View avance() { return avance; }
