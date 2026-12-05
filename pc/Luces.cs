@@ -127,6 +127,27 @@ static class Luces
     static volatile string color = "";
     static string puesto = "";
     static bool anda;
+    static string momento = "";
+    static DateTime hasta;
+
+    /// <summary>Un color por un rato, por ejemplo al llegar una notificación. Después vuelve el de la música.</summary>
+    public static void Momento(string c, int ms)
+    {
+        momento = c;
+        hasta = DateTime.Now.AddMilliseconds(ms);
+        timbre.Set();
+    }
+
+    /// <summary>Lo que se ve ahora: un aviso, una llamada o la música. De noche, con menos brillo.</summary>
+    static string Ahora(string c, out byte brillo)
+    {
+        int h = DateTime.Now.Hour;
+        brillo = (byte)(h >= 23 || h < 7 ? 1 : 4);
+        if (c == "") return c;
+        if (DateTime.Now < hasta) return momento;
+        try { if (Actividad.Llamada()) return "FF1E1E"; } catch (Exception) { }
+        return c;
+    }
 
     /// <summary>RRGGBB, o vacío si se fue el celular.</summary>
     public static void Color(string c)
@@ -146,10 +167,10 @@ static class Luces
     {
         while (true)
         {
-            timbre.WaitOne();
-            if (color == "" && Opciones.Si("luces")) timbre.WaitOne(8000); // un corte breve del Bluetooth no cambia nada
+            bool llamaron = timbre.WaitOne(3000); // cada tanto mira si hay una llamada o si se hizo de noche
+            if (llamaron && color == "" && Opciones.Si("luces")) timbre.WaitOne(8000); // un corte breve del Bluetooth no cambia nada
             for (int i = 0; i < 3 && !Aplicar(color); i++) Thread.Sleep(3000);
-            Thread.Sleep(1000);
+            Thread.Sleep(DateTime.Now < hasta ? 200 : 1000);
         }
     }
 
@@ -160,8 +181,11 @@ static class Luces
             lock (llave)
             {
                 if (!Opciones.Si("luces")) c = "";
+                byte brillo;
+                c = Ahora(c, out brillo);
+                string clave = c == "" ? "" : c + brillo;
                 string antes = Opciones.Dato("luzAntes", "");
-                if (c == puesto && (c != "" || antes == "")) return true;
+                if (clave == puesto && (c != "" || antes == "")) return true;
                 using (Teclado t = Teclado.Buscar())
                 {
                     if (t == null) return false;
@@ -174,9 +198,9 @@ static class Luces
                     {
                         if (antes == "") Opciones.Guardar("luzAntes", Convert.ToBase64String(t.Leer()));
                         byte[] v = Vivo(Convert.ToInt32(c, 16));
-                        t.Poner(new byte[] { 6, 4, 3, 0, 0, v[0], v[1], v[2] });
+                        t.Poner(new byte[] { 6, brillo, 3, 0, 0, v[0], v[1], v[2] });
                     }
-                    puesto = c;
+                    puesto = clave;
                 }
             }
             return true;

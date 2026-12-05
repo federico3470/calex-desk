@@ -538,7 +538,40 @@ public class Principal extends Activity implements Central.Vista {
         for (int a : new int[] { android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP }) f.dispatchKeyEvent(new android.view.KeyEvent(ya, ya, a, k, 0, meta));
     }
 
+    private android.widget.TextView foco;
+    private final Runnable focoTic = this::focoPintar;
+
+    /** El tiempo de concentración que empezó en la PC, arriba de todo. Mantené apretado para terminarlo. */
+    private void focoPintar() {
+        hilo.removeCallbacks(focoTic);
+        long resta = central.focoHasta() - System.currentTimeMillis();
+        if (resta <= 0) { if (foco != null) foco.setVisibility(View.GONE); return; }
+        if (foco == null) {
+            foco = new android.widget.TextView(this);
+            foco.setTextColor(0xFFFFFFFF);
+            foco.setTextSize(17);
+            foco.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            foco.setFontFeatureSettings("tnum");
+            foco.setPadding(dp(18), dp(8), dp(18), dp(8));
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(0xE61B1917);
+            g.setCornerRadius(dp(22));
+            g.setStroke(dp(1), 0x33FFFFFF);
+            foco.setBackground(g);
+            foco.setOnLongClickListener(v -> { central.terminarFoco(); avisar("Terminaste la concentración"); return true; });
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = dp(14);
+            raiz.addView(foco, lp);
+        }
+        long s = (resta + 999) / 1000;
+        foco.setText("Concentración  " + (s / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", s % 60));
+        foco.setVisibility(View.VISIBLE);
+        foco.bringToFront();
+        hilo.postDelayed(focoTic, 1000);
+    }
+
     @Override public void dePc(org.json.JSONObject j) {
+        if ("foco".equals(j.optString("t"))) { boolean estaba = foco != null && foco.getVisibility() == View.VISIBLE; focoPintar(); if (j.optLong("hasta") == 0 && estaba) avisar("Terminó la concentración"); return; }
         if (j.has("n")) { tocado(); atajo(j.optInt("n")); return; }
         if ("hecho".equals(j.optString("t"))) { avisar(j.optString("s")); return; }
         pc.poner(j);

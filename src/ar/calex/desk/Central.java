@@ -63,7 +63,7 @@ final class Central implements Enlace.Oyente {
     private void mostrarAviso(String app, String quien, String texto) {
         ultimos.addFirst(new Aviso(app, quien, texto));
         if (ultimos.size() > 40) ultimos.removeLast();
-        for (Vista v : vistas) v.aviso(app, quien, texto);
+        if (focoHasta() == 0) for (Vista v : vistas) v.aviso(app, quien, texto); // en concentración no interrumpe
     }
 
     private static final UUID CLAVE = UUID.fromString("7b0e4c52-6a1d-4c0e-9d0f-ca1e0de50001");
@@ -107,7 +107,79 @@ final class Central implements Enlace.Oyente {
         this.c = c;
         pref = Ajustes.de(c);
         local = new Musica(c, () -> { mandarMusica(false); avisar(); });
+        c.registerReceiver(new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context x, android.content.Intent i) {
+                int n = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1), max = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+                int e = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, 0);
+                if (n < 0 || max <= 0) return;
+                bateria = "{\"t\":\"bateria\",\"n\":" + (n * 100 / max) + ",\"carga\":" + (e == android.os.BatteryManager.BATTERY_STATUS_CHARGING || e == android.os.BatteryManager.BATTERY_STATUS_FULL) + "}";
+                if (!bateria.equals(bateriaMandada)) { bateriaMandada = bateria; aPc(bateria); }
+            }
+        }, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
     }
+
+    private volatile String bateria = "", bateriaMandada = "";
+
+    // ---------- modo concentración ----------
+
+    private volatile long focoHasta;
+
+    /** Lo pone la PC: el celular se silencia y muestra el tiempo que queda. Con 0 termina. */
+    private void foco(long ms) {
+        focoHasta = ms > 0 ? System.currentTimeMillis() + ms : 0;
+        Oido.silencio(ms > 0);
+        hilo.removeCallbacks(finFoco);
+        if (ms > 0) hilo.postDelayed(finFoco, ms);
+        for (Vista v : vistas) v.dePc(focoJson());
+    }
+
+    private final Runnable finFoco = () -> foco(0);
+
+    long focoHasta() { return focoHasta > System.currentTimeMillis() ? focoHasta : 0; }
+
+    private JSONObject focoJson() {
+        try { return new JSONObject().put("t", "foco").put("hasta", focoHasta()); } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+
+    /** Terminar antes desde el celular: también se termina en la PC. */
+    void terminarFoco() {
+        aPc("{\"t\":\"foco\",\"ms\":0}");
+        foco(0);
+    }
+
+    // ---------- respaldo semanal ----------
+
+    static final String RESPALDO = "CalexRespaldo ";
+    private volatile String ultimoRespaldo;
+
+    /** Una vez por semana, con la PC conectada: las fotos nuevas de la cámara y lo que Calex recuerda. */
+    private void respaldar() {
+        Enlace e = pc;
+        long ahora = System.currentTimeMillis(), antes = pref.getLong("respaldo", 0), semana = 7L * 24 * 3600 * 1000;
+        if (e == null || !pref.getBoolean("respaldoPc", true) || ahora - antes < semana) return;
+        long desde = antes == 0 ? ahora - 30L * 24 * 3600 * 1000 : antes; // la primera vez, el último mes
+        new Thread(() -> {
+            java.util.List<File> fotos = new java.util.ArrayList<>();
+            if (Environment.isExternalStorageManager()) {
+                File[] l = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "Camera").listFiles();
+                if (l != null) for (File f : l) if (f.isFile() && f.lastModified() > desde && f.getName().length() < 80) fotos.add(f);
+            }
+            java.util.Collections.sort(fotos, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+            File mem = new File(c.getCacheDir(), "memoria-calex.json");
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(mem)) {
+                o.write(Memoria.paraMandar(c).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (IOException | JSONException x) {
+                return;
+            }
+            String ultimo = RESPALDO + "memoria~" + Equipo.nombre(c) + " memoria-calex.json";
+            for (File f : fotos) e.archivo(RESPALDO + "fotos~" + f.getName(), f.length(), () -> new FileInputStream(f));
+            ultimoRespaldo = ultimo;
+            respaldoHasta = ahora;
+            e.archivo(ultimo, mem.length(), () -> new FileInputStream(mem));
+        }).start();
+    }
+
+    private volatile long respaldoHasta;
 
     void mirar(Vista v) { vistas.add(v); }
     void dejar(Vista v) { vistas.remove(v); }
@@ -294,6 +366,8 @@ final class Central implements Enlace.Oyente {
         aPc(alFrente ? "f 1" : "f 0");
         hilo.post(() -> mandarMusicaPc(true));
         if (!luz.isEmpty()) aPc(luz);
+        if (!bateria.isEmpty()) aPc(bateria);
+        hilo.postDelayed(this::respaldar, 30000);
         avisarEnlace();
     }
 
@@ -490,6 +564,7 @@ final class Central implements Enlace.Oyente {
             if ("pc".equals(j.optString("t")) || "hecho".equals(j.optString("t")) || "pagina".equals(j.optString("t"))) { for (Vista v : vistas) v.dePc(j); return; }
             if ("aviso".equals(j.optString("t"))) { mostrarAviso(j.optString("app"), j.optString("quien"), j.optString("texto")); return; }
             if ("sonar".equals(j.optString("t"))) { timbrar(); return; }
+            if (dePcLlego && "foco".equals(j.optString("t"))) { foco(j.optLong("ms")); return; }
             if ("copiar".equals(j.optString("t"))) { pegar(j.optString("s"), dePcLlego); return; }
             if (dePcLlego && pcDijo(j)) return;
             if (!dePcLlego && "memoria".equals(j.optString("t"))) {
@@ -614,11 +689,16 @@ final class Central implements Enlace.Oyente {
         int p = total <= 0 ? 0 : (int) Math.min(99, hecho * 100 / total);
         if (p == porcentaje) return;
         porcentaje = p;
+        if (nombre.startsWith(RESPALDO)) return;
         hilo.post(() -> { for (Vista v : vistas) v.archivo(nombre, sale, p, null); });
     }
 
     @Override public void fin(String nombre, boolean sale, String error) {
         porcentaje = -1;
+        if (nombre.startsWith(RESPALDO)) {
+            if (error == null && nombre.equals(ultimoRespaldo)) pref.edit().putLong("respaldo", respaldoHasta).apply(); // llegó todo
+            return;
+        }
         hilo.post(() -> { for (Vista v : vistas) v.archivo(nombre, sale, 100, error); });
     }
 }

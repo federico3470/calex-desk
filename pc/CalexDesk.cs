@@ -19,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Calex Desk")]
 [assembly: AssemblyProduct("Calex Desk")]
-[assembly: AssemblyVersion("1.14.0.0")]
+[assembly: AssemblyVersion("1.15.0.0")]
 
 // ---------- Bluetooth ----------
 
@@ -476,6 +476,11 @@ class Programa : Application
         </StackPanel>
       </Border>
       <DockPanel Grid.Row='1' Margin='0,18,0,0'>
+        <DockPanel DockPanel.Dock='Top' Margin='0,0,0,18'>
+          <Button x:Name='sonar' DockPanel.Dock='Right' Content='Hacer sonar el celular' Padding='12,6' FontSize='13' Margin='8,0,0,0'/>
+          <Button x:Name='foco' DockPanel.Dock='Right' Content='Concentrarme 25 min' Padding='12,6' FontSize='13'/>
+          <TextBlock x:Name='bateria' Foreground='#B8B2A8' VerticalAlignment='Center' TextTrimming='CharacterEllipsis'/>
+        </DockPanel>
         <DockPanel DockPanel.Dock='Top' Margin='0,0,0,8'>
           <Button x:Name='carpeta' DockPanel.Dock='Right' Content='Abrir recibidos' Padding='12,6' FontSize='13'/>
           <TextBlock Text='Archivos' FontSize='17' FontWeight='SemiBold' VerticalAlignment='Center'/>
@@ -735,6 +740,18 @@ class Programa : Application
             if (d.ShowDialog(v) == true) Enviar(d.FileNames);
         };
         E<Button>("vincular").Click += delegate { Process.Start("ms-settings:bluetooth"); };
+        Foco.Decir = delegate(string m) { Enlace e = enlace; if (e != null) try { e.Decir(m); } catch (Exception) { } };
+        Foco.Avisar = delegate(string m) { if (icono != null) icono.ShowBalloonTip(5000, "Calex Desk", m, System.Windows.Forms.ToolTipIcon.None); };
+        Foco.Cambio = delegate { E<Button>("foco").Content = Foco.Activo ? "Terminar concentración" : "Concentrarme 25 min"; };
+        Bateria.Mostrar = delegate(string m) { E<TextBlock>("bateria").Text = m; if (icono != null) icono.Text = m == "" ? "Calex Desk" : ("Calex Desk · " + m.Replace("Celular: ", "celular ")).Substring(0, Math.Min(63, ("Calex Desk · " + m.Replace("Celular: ", "celular ")).Length)); };
+        Bateria.Avisar = Foco.Avisar;
+        E<Button>("foco").Click += delegate { if (Foco.Activo) Foco.Parar(false); else Foco.Empezar(25); };
+        E<Button>("sonar").Click += delegate
+        {
+            if (enlace == null) { Anotar("aviso", "Conectá el celular para hacerlo sonar.", true); return; }
+            Extras.Sonar();
+            Anotar("aviso", "El celular está sonando.", false);
+        };
         E<Button>("carpeta").Click += delegate { Directory.CreateDirectory(Recibidos); Process.Start("explorer.exe", "\"" + Recibidos + "\""); };
         E<TextBlock>("version").Text = "Tenés la versión " + Novedad.Actual;
         E<Button>("configurar").Click += delegate { E<Grid>("configuracion").Visibility = Visibility.Visible; E<Button>("actualizar").Focus(); };
@@ -856,12 +873,13 @@ class Programa : Application
                         try { Process.Start(m.Substring(2)); } catch (Exception) { Aca(delegate { Anotar("aviso", "No hay ninguna app para abrir esa playlist.", true); }); }
                     else if (m.StartsWith("s ") && double.TryParse(m.Substring(2), NumberStyles.Float, CultureInfo.InvariantCulture, out x)) cursor.Volver(x);
                 };
-                e.Avance = delegate(string n, bool sale, int p) { Aca(delegate { Anotar((sale ? "s" : "r") + n, n + (sale ? " · enviando " : " · recibiendo ") + p + " %", false); }); };
-                e.Fin = delegate(string n, bool sale, string error) { Aca(delegate { Anotar((sale ? "s" : "r") + n, n + " · " + (error ?? (sale ? "enviado" : "recibido")), error != null); }); };
-                e.Cerrado = delegate { Luces.Color(""); cursor.Hay = cursor.Panel = false; cursor.Volver(0.5); Aca(delegate { Visor.Poner(""); Reproductor.Esconder(); }); fin.Set(); };
+                e.Avance = delegate(string n, bool sale, int p) { if (n.StartsWith(Respaldo.Prefijo)) return; Aca(delegate { Anotar((sale ? "s" : "r") + n, n + (sale ? " · enviando " : " · recibiendo ") + p + " %", false); }); };
+                e.Fin = delegate(string n, bool sale, string error) { if (n.StartsWith(Respaldo.Prefijo)) { if (error == null) Aca(delegate { Anotar("respaldo", "Respaldo del celular: llegó " + n.Substring(n.IndexOf('~') + 1), false); }); return; } Aca(delegate { Anotar((sale ? "s" : "r") + n, n + " · " + (error ?? (sale ? "enviado" : "recibido")), error != null); }); };
+                e.Cerrado = delegate { Luces.Color(""); cursor.Hay = cursor.Panel = false; cursor.Volver(0.5); Aca(delegate { Visor.Poner(""); Reproductor.Esconder(); Bateria.Fuera(); }); fin.Set(); };
                 enlace = e;
                 e.Empezar();
                 try { e.Decir(Extras.Equipo()); } catch (Exception) { } // para que el celular sepa cómo prenderla
+                Aca(Foco.Reenviar); // si estaba en concentración, el celular también muestra el tiempo
                 Aca(Pintar);
                 fin.WaitOne();
                 enlace = null;

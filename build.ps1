@@ -7,8 +7,8 @@ param(
     [string]$Companero = "D:\calex-acompanante\assets\companion.js",   # interfaz de Calex: se usa tal cual y no se guarda en este repositorio
     [string]$Salida = "$PSScriptRoot\dist\CalexDesk.apk",
     [string]$Equipo = "", [string]$Otro = "", [int]$Hz = 0,   # vacío o cero: lo averigua la app
-    [string]$Version = "1.14",
-    [int]$VersionCode = 15
+    [string]$Version = "1.15",
+    [int]$VersionCode = 16
 )
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -36,6 +36,7 @@ New-Item -ItemType Directory -Force "$voz\plano", "$voz\lib\arm64-v8a" | Out-Nul
 # sin carpetas: aapt2 en Windows las guarda con barras al revés y Android no las encuentra
 $idioma = "$Vosk\modelo\vosk-model-small-es-0.42\"
 Get-ChildItem $idioma -Recurse -File | ForEach-Object { Copy-Item $_.FullName ("$voz\plano\voz~" + $_.FullName.Substring($idioma.Length).Replace("\", "~")) -Force }
+if (-not (Test-Path $Companero)) { throw "Falta la interfaz de Calex Compañero en $Companero. Sin ella la pestaña de Calex abre la página web." }
 Copy-Item $Companero "$voz\plano\companion.js" -Force
 Copy-Item "$Vosk\motor\jni\arm64-v8a\libvosk.so", "$Vosk\jna\jni\arm64-v8a\libjnidispatch.so" "$voz\lib\arm64-v8a" -Force
 $libs = "$Vosk\motor\classes.jar", "$Vosk\jna\classes.jar"

@@ -31,7 +31,7 @@ En [la última versión](https://github.com/federico3470/calex-desk/releases/lat
 
 ## Compilar
 
-- Celulares: `powershell -File build.ps1 -Version 1.14 -VersionCode 15` (JDK 17 y SDK de Android 34)
+- Celulares: `powershell -File build.ps1 -Version 1.15 -VersionCode 16` (JDK 17 y SDK de Android 34)
 - PC: `powershell -File pc\build.ps1`
 
 El oído del robot usa [Vosk](https://alphacephei.com/vosk) y su modelo en español (Apache 2.0), y [JNA](https://github.com/java-native-access/jna) (Apache 2.0).

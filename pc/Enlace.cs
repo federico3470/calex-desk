@@ -178,7 +178,7 @@ class Enlace
                         {
                             if (Encoding.UTF8.GetString(d) != hecho + " " + (crc ^ 0xFFFFFFFF)) throw new IOException("El archivo llegó dañado");
                             f.Close();
-                            File.Move(parte, Libre(Path.Combine(Carpeta, nombre)));
+                            File.Move(parte, nombre.StartsWith(Respaldo.Prefijo) ? Libre(Respaldo.Destino(nombre)) : Libre(Path.Combine(Carpeta, nombre)));
                             f = null;
                             Encolar('R', "");
                             Fin(nombre, false, null);

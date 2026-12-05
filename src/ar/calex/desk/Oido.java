@@ -25,6 +25,25 @@ public class Oido extends NotificationListenerService {
     private final Map<String, Notification.Action> respuestas = new ConcurrentHashMap<>();
     private final Map<String, Long> respondida = new ConcurrentHashMap<>();
 
+    private static int antesDelFoco = -1;
+
+    /** Modo concentración: solo pasan las llamadas y alarmas importantes. Al terminar vuelve como estaba. */
+    static void silencio(boolean si) {
+        Oido o = vivo;
+        if (o == null) return;
+        try {
+            if (si) {
+                if (antesDelFoco < 0) antesDelFoco = o.getCurrentInterruptionFilter();
+                o.requestInterruptionFilter(INTERRUPTION_FILTER_PRIORITY);
+            } else if (antesDelFoco >= 0) {
+                o.requestInterruptionFilter(antesDelFoco);
+                antesDelFoco = -1;
+            }
+        } catch (RuntimeException e) {
+            // el sistema no lo dejó: el temporizador igual se ve
+        }
+    }
+
     @Override public void onListenerConnected() { vivo = this; Central.de(this).despertar(); }
     @Override public void onListenerDisconnected() { if (vivo == this) vivo = null; }
 
