@@ -502,6 +502,15 @@ class Programa : Application
         <Border CornerRadius='18' Background='#1B1917' Padding='22,8' Margin='0,14,0,0'><StackPanel x:Name='opciones'/></Border>
         <Border CornerRadius='18' Background='#1B1917' Padding='22,18' Margin='0,14,0,0'>
           <DockPanel>
+            <Button x:Name='prender' DockPanel.Dock='Right' Content='Preparar' VerticalAlignment='Center' Margin='18,0,0,0'/>
+            <StackPanel VerticalAlignment='Center'>
+              <TextBlock Text='Prender la PC desde el celular' FontSize='17' FontWeight='SemiBold'/>
+              <TextBlock Foreground='#B8B2A8' TextWrapping='Wrap' Margin='0,4,0,0' Text='Activa Wake on LAN en Windows. También hay que activarlo en la BIOS y usar cable de red.'/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border CornerRadius='18' Background='#1B1917' Padding='22,18' Margin='0,14,0,0'>
+          <DockPanel>
             <Button x:Name='otraCarpeta' DockPanel.Dock='Right' Content='Cambiar carpeta' VerticalAlignment='Center' Margin='18,0,0,0'/>
             <StackPanel VerticalAlignment='Center'>
               <TextBlock Text='Archivos recibidos' FontSize='17' FontWeight='SemiBold'/>
@@ -592,11 +601,14 @@ class Programa : Application
         Opcion("atajos", "Atajos del teclado", "Ctrl + Enter + número y Ctrl + AltGr.", delegate { cursor.Atajos = Opciones.Si("atajos"); });
         Opcion("voz", "Órdenes por voz", "El celular puede bloquear la PC, cambiar el volumen y sacar capturas.", delegate { });
         Opcion("robot", "El robot reacciona a la PC", "Usa auriculares en los juegos y se queda callado en las llamadas.", delegate { });
+        Opcion("avisos", "Notificaciones del celular", "Aparecen abajo a la derecha y se pueden responder desde acá.", delegate { });
+        Opcion("portapapeles", "Compartir lo copiado", "Lo que copiás acá se puede pegar en los celulares, y al revés.", delegate { });
         Opcion("novedades", "Avisar si hay una versión nueva", "Se fija al abrir la app. Nunca la instala sin preguntarte.", delegate { });
         cursor.Atajos = Opciones.Si("atajos");
         if (Opciones.Si("arranque")) Opciones.Poner("arranque", true); // por si la app cambió de carpeta
         Icono();
         E<TextBlock>("donde").Text = Recibidos;
+        E<Button>("prender").Click += delegate { Extras.PrepararParaPrender(); };
         E<Button>("otraCarpeta").Click += delegate
         {
             using (System.Windows.Forms.FolderBrowserDialog d = new System.Windows.Forms.FolderBrowserDialog { Description = "Dónde guardar lo que llega del celular", SelectedPath = Recibidos })
@@ -688,7 +700,11 @@ class Programa : Application
             IntPtr h = new WindowInteropHelper(v).Handle;
             int si = 1;
             DwmSetWindowAttribute(h, 20, ref si, 4); // barra de título oscura
+            Portapapeles.Escuchar(v);
         };
+        Extras.Hilo = Dispatcher;
+        Extras.Enlace = delegate { return enlace; };
+        new WindowInteropHelper(v).EnsureHandle(); // aunque arranque oculta, escucha lo que copiás
         cursor = new Cursor(delegate { return enlace; });
         E<TextBlock>("cursorTexto").Text = "Pasar el cursor al celular por el medio del borde de abajo del " + cursor.Monitor;
         CheckBox c = E<CheckBox>("cursor");
@@ -820,6 +836,7 @@ class Programa : Application
                 e.Texto = delegate(string m)
                 {
                     double x;
+                    if (Extras.Atender(m)) return; // notificaciones, lo copiado y la cámara
                     if (m == "f 1" || m == "f 0") { cursor.Hay = m == "f 1"; if (!cursor.Hay) { cursor.Panel = false; cursor.Volver(0.5); } }
                     else if (m == "p 1" || m == "p 0") cursor.Panel = m == "p 1";
                     else if (m.StartsWith("o ")) suena.Orden(m.Substring(2));
@@ -834,9 +851,10 @@ class Programa : Application
                 };
                 e.Avance = delegate(string n, bool sale, int p) { Aca(delegate { Anotar((sale ? "s" : "r") + n, n + (sale ? " · enviando " : " · recibiendo ") + p + " %", false); }); };
                 e.Fin = delegate(string n, bool sale, string error) { Aca(delegate { Anotar((sale ? "s" : "r") + n, n + " · " + (error ?? (sale ? "enviado" : "recibido")), error != null); }); };
-                e.Cerrado = delegate { cursor.Hay = cursor.Panel = false; cursor.Volver(0.5); fin.Set(); };
+                e.Cerrado = delegate { cursor.Hay = cursor.Panel = false; cursor.Volver(0.5); Aca(delegate { Visor.Poner(""); }); fin.Set(); };
                 enlace = e;
                 e.Empezar();
+                try { e.Decir(Extras.Equipo()); } catch (Exception) { } // para que el celular sepa cómo prenderla
                 Aca(Pintar);
                 fin.WaitOne();
                 enlace = null;

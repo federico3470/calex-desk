@@ -6,6 +6,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using Microsoft.Win32;
 
 /// <summary>Qué está haciendo la persona en la PC, para que el robot acompañe: un juego o una llamada. No guarda ni manda nombres.</summary>
@@ -116,7 +117,15 @@ static class Pedidos
     [DllImport("user32.dll")] static extern bool LockWorkStation();
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint marcas, UIntPtr extra);
 
-    static void Pulsar(byte vk, int veces)
+    [DllImport("powrprof.dll")] static extern bool SetSuspendState(bool hibernar, bool forzar, bool sinDespertar);
+
+    /// <summary>Con unos segundos de margen, así el celular llega a recibir la respuesta.</summary>
+    static void Apagar(string como)
+    {
+        Process.Start(new ProcessStartInfo("shutdown", como + " /t 4") { UseShellExecute = false, CreateNoWindow = true });
+    }
+
+        static void Pulsar(byte vk, int veces)
     {
         for (int i = 0; i < veces; i++) { keybd_event(vk, 0, 1, UIntPtr.Zero); keybd_event(vk, 0, 3, UIntPtr.Zero); }
     }
@@ -137,6 +146,9 @@ static class Pedidos
                     try { Process.Start("spotify:"); } catch (Exception) { Process.Start("https://open.spotify.com"); }
                     return "Abrí Spotify en la PC";
                 case "captura": return Captura();
+                case "suspender": new Thread(delegate() { Thread.Sleep(1500); SetSuspendState(false, false, false); }) { IsBackground = true }.Start(); return "Suspendiendo la PC";
+                case "reiniciar": Apagar("/r"); return "Reiniciando la PC";
+                case "apagar": Apagar("/s"); return "Apagando la PC";
             }
         }
         catch (Exception) { return "La PC no pudo hacerlo"; }

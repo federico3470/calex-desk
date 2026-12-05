@@ -388,7 +388,7 @@ final class Central implements Enlace.Oyente {
     /** Bloquear, suspender, reiniciar o apagar. */
     boolean controlar(String orden) {
         if (!conPc()) return false;
-        aPc(json("control", orden));
+        aPc("c " + orden); // la PC contesta con lo que hizo, igual que con las órdenes por voz
         return true;
     }
 
