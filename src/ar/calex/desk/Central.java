@@ -103,6 +103,87 @@ final class Central implements Enlace.Oyente {
     };
     private boolean despierto;
 
+    // ---------- archivos por Wi-Fi ----------
+
+    /** Por Wi-Fi los archivos con la PC van decenas de veces más rápido que por Bluetooth. Si no hay red en común, siguen por Bluetooth. */
+    private volatile Enlace rapido;
+    private volatile java.net.ServerSocket puerta;
+
+    private final Enlace.Oyente oyenteRapido = new Enlace.Oyente() {
+        @Override public void texto(String s) { }
+        @Override public void arte(byte[] jpg) { }
+        @Override public Enlace.Destino recibir(String n, long t) throws IOException { return Central.this.recibir(n, t); }
+        @Override public void avance(String n, boolean s, long h, long t) { Central.this.avance(n, s, h, t); }
+        @Override public void fin(String n, boolean s, String e) { Central.this.fin(n, s, e); }
+        @Override public void cerrado(Enlace e) { if (rapido == e) rapido = null; }
+    };
+
+    static String ipWifi(Context c) {
+        android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);
+        for (android.net.Network n : cm.getAllNetworks()) {
+            android.net.NetworkCapabilities cap = cm.getNetworkCapabilities(n);
+            if (cap == null || !(cap.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || cap.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))) continue;
+            android.net.LinkProperties lp = cm.getLinkProperties(n);
+            if (lp != null) for (android.net.LinkAddress a : lp.getLinkAddresses()) if (a.getAddress() instanceof java.net.Inet4Address && a.getAddress().isSiteLocalAddress()) return a.getAddress().getHostAddress();
+        }
+        return null;
+    }
+
+    /** Abre la puerta por Wi-Fi y le pasa a la PC la dirección y una clave por Bluetooth. Solo entra quien sabe la clave. */
+    private void abrirRapido() {
+        cerrarRapido();
+        String ip = ipWifi(c);
+        if (ip == null) return;
+        byte[] k = new byte[16];
+        new java.security.SecureRandom().nextBytes(k);
+        StringBuilder clave = new StringBuilder();
+        for (byte b : k) clave.append(String.format(java.util.Locale.ROOT, "%02x", b));
+        java.net.ServerSocket p;
+        try { p = new java.net.ServerSocket(0); } catch (IOException e) { return; }
+        puerta = p;
+        new Thread(() -> {
+            while (puerta == p) {
+                java.net.Socket s;
+                try { s = p.accept(); } catch (IOException e) { return; }
+                try {
+                    s.setTcpNoDelay(true);
+                    s.setSoTimeout(5000);
+                    InputStream in = s.getInputStream();
+                    StringBuilder l = new StringBuilder();
+                    for (int b; (b = in.read()) != -1 && b != '\n' && l.length() < 64; ) l.append((char) b);
+                    if (!l.toString().equals(clave.toString())) { s.close(); continue; }
+                    s.setSoTimeout(0);
+                    Enlace n = new Enlace(in, s.getOutputStream(), s, false, oyenteRapido), viejo = rapido;
+                    rapido = n;
+                    if (viejo != null) viejo.close();
+                    n.empezar();
+                } catch (IOException e) {
+                    try { s.close(); } catch (IOException x) { /* ya estaba cerrado */ }
+                }
+            }
+        }).start();
+        try {
+            aPc(new JSONObject().put("t", "rapido").put("ip", ip).put("puerto", p.getLocalPort()).put("k", clave.toString()).toString());
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private void cerrarRapido() {
+        java.net.ServerSocket p = puerta;
+        puerta = null;
+        if (p != null) try { p.close(); } catch (IOException e) { /* ya estaba cerrada */ }
+        Enlace r = rapido;
+        rapido = null;
+        if (r != null) r.close();
+    }
+
+    /** Para mandarle a la PC: por Wi-Fi si está, si no por Bluetooth. */
+    private Enlace haciaPc() {
+        Enlace r = rapido;
+        return r != null && r.abierto() ? r : pc;
+    }
+
     private Central(Context c) {
         this.c = c;
         pref = Ajustes.de(c);
@@ -154,7 +235,7 @@ final class Central implements Enlace.Oyente {
 
     /** Una vez por semana, con la PC conectada: las fotos nuevas de la cámara y lo que Calex recuerda. */
     private void respaldar() {
-        Enlace e = pc;
+        Enlace e = haciaPc();
         long ahora = System.currentTimeMillis(), antes = pref.getLong("respaldo", 0), semana = 7L * 24 * 3600 * 1000;
         if (e == null || !pref.getBoolean("respaldoPc", true) || ahora - antes < semana) return;
         long desde = antes == 0 ? ahora - 30L * 24 * 3600 * 1000 : antes; // la primera vez, el último mes
@@ -367,6 +448,7 @@ final class Central implements Enlace.Oyente {
         hilo.post(() -> mandarMusicaPc(true));
         if (!luz.isEmpty()) aPc(luz);
         if (!bateria.isEmpty()) aPc(bateria);
+        new Thread(this::abrirRapido).start();
         hilo.postDelayed(this::respaldar, 30000);
         avisarEnlace();
     }
@@ -604,6 +686,7 @@ final class Central implements Enlace.Oyente {
         synchronized (this) {
             if (pc == e) {
                 pc = null;
+                cerrarRapido();
                 hilo.post(() -> { if (pc == null) { dePc = null; artePc = null; avisar(); } });
                 avisarEnlace();
                 return;
@@ -621,7 +704,7 @@ final class Central implements Enlace.Oyente {
     // ---------- archivos ----------
 
     boolean enviar(File f, boolean aPc) {
-        Enlace e = aPc ? pc : enlace;
+        Enlace e = aPc ? haciaPc() : enlace;
         if (e == null) return false;
         e.archivo(f.getName(), f.length(), () -> new FileInputStream(f));
         return true;

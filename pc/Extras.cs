@@ -27,6 +27,7 @@ static class Extras
     static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 1 << 22 };
     public static Func<Enlace> Enlace = delegate { return null; };
     public static Dispatcher Hilo;
+    public static Action<string, int, string> Rapido = delegate { };
 
     public static string Json(Dictionary<string, object> d) { return json.Serialize(d); }
 
@@ -56,6 +57,7 @@ static class Extras
                 if (Opciones.Si("avisos") && !Foco.Activo) Hilo.BeginInvoke(new Action(delegate { Cartel.Mostrar(S(d, "k"), S(d, "app"), S(d, "titulo"), S(d, "texto"), S(d, "r") == "True"); }));
                 return true;
             case "bateria": { int n = (int)Num(d, "n"); bool c = S(d, "carga") == "True"; Hilo.BeginInvoke(new Action(delegate { Bateria.Llego(n, c); })); return true; }
+            case "rapido": Rapido(S(d, "ip"), (int)Num(d, "puerto"), S(d, "k")); return true;
             case "foco": if (Num(d, "ms") <= 0) Hilo.BeginInvoke(new Action(delegate { Foco.Parar(false); })); return true;
             case "avisoFuera": Hilo.BeginInvoke(new Action(delegate { Cartel.Quitar(S(d, "k")); })); return true;
             case "respondido": Hilo.BeginInvoke(new Action(delegate { Cartel.Quitar(S(d, "k")); })); return true;
@@ -269,14 +271,16 @@ class Cartel : Window
     }
 
     /// <summary>Saca una foto de lo que hay detrás y la desenfoca. Si no puede, queda el tinte oscuro.</summary>
-    void Fotografiar()
+    void Fotografiar() { Vidrio(this, placa, vidrio); Opacity = 1; }
+
+    /// <summary>Lo usan también el reproductor. La ventana tiene que estar invisible para no salir en la foto.</summary>
+    public static void Vidrio(Window v, FrameworkElement placa, ImageBrush vidrio)
     {
         try
         {
             Point p = placa.PointToScreen(new Point(0, 0));
-            double e = PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.M11;
+            double e = PresentationSource.FromVisual(v).CompositionTarget.TransformToDevice.M11;
             int w = Math.Max(8, (int)(placa.ActualWidth * e)), h = Math.Max(8, (int)(placa.ActualHeight * e)), cw = Math.Max(8, w / 7), ch = Math.Max(8, h / 7);
-            Opacity = 0; // que no salga ella misma en la foto
             using (var grande = new System.Drawing.Bitmap(w, h))
             using (var chica = new System.Drawing.Bitmap(cw, ch, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
             {
@@ -300,7 +304,6 @@ class Cartel : Window
             }
         }
         catch (Exception) { }
-        Opacity = 1;
     }
 
     static byte[] Difuminar(byte[] p, int w, int h, int r, bool horizontal)
@@ -550,88 +553,141 @@ class Visor : Window
 
 // ---------- la música del celular, en la PC ----------
 
-/// <summary>
-/// Reproductor chico abajo a la izquierda con lo que suena en el celular: tapa, canción y botones.
-/// Aparece cuando suena algo y se va solo un rato después de pausar. Se arrastra a donde quieras.
-/// </summary>
+/// <summary>La música del celular en la PC, como el reproductor de iOS: vidrio, tapa grande, barra fina con los tiempos y controles grandes.</summary>
 class Reproductor : Window
 {
     static Reproductor uno;
-    readonly Image tapa = new Image { Width = 72, Height = 72, Stretch = Stretch.UniformToFill };
-    readonly TextBlock titulo = new TextBlock { FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-    readonly TextBlock artista = new TextBlock { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xC8, 0xC2, 0xB8)) };
-    readonly TextBlock origen = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF2, 0xE6, 0xCE)) };
-    readonly ProgressBar avance = new ProgressBar { Height = 4, Minimum = 0, Maximum = 1, Margin = new Thickness(0, 8, 0, 0), BorderThickness = new Thickness(0), Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)), Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF2, 0xE6, 0xCE)) };
+    readonly Image tapa = new Image { Width = 58, Height = 58, Stretch = Stretch.UniformToFill };
+    readonly TextBlock titulo, artista, origen, va, falta;
+    readonly Border lleno, pista, placa, cerrar;
+    readonly ImageBrush vidrio = new ImageBrush { ViewportUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill, TileMode = TileMode.FlipXY };
     readonly Button play;
     readonly DispatcherTimer reloj = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) }, chau = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
     bool suena, movida;
     double pos, dur, ritmo;
     DateTime desde;
+    const string Iconos = "Segoe Fluent Icons, Segoe MDL2 Assets";
+
+    static SolidColorBrush B(byte a, byte r, byte g, byte b) { return new SolidColorBrush(System.Windows.Media.Color.FromArgb(a, r, g, b)); }
+    static TextBlock T(double s, Brush c, FontWeight p) { return new TextBlock { FontSize = s, Foreground = c, FontWeight = p, TextTrimming = TextTrimming.CharacterEllipsis }; }
 
     Reproductor()
     {
         Width = 380; SizeToContent = SizeToContent.Height; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
-        Topmost = true; ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Foreground = Brushes.White;
+        Topmost = true; ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Foreground = Brushes.White; UseLayoutRounding = true;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
         Title = "Música del celular";
-        StackPanel texto = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
-        texto.Children.Add(origen);
+
+        titulo = T(15, Brushes.White, FontWeights.SemiBold);
+        artista = T(13, B(190, 255, 255, 255), FontWeights.Normal);
+        origen = T(11.5, B(150, 255, 255, 255), FontWeights.Normal);
+        origen.Margin = new Thickness(0, 2, 0, 0);
+        StackPanel texto = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(13, 0, 0, 0) };
         texto.Children.Add(titulo);
         texto.Children.Add(artista);
-        StackPanel botones = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-        botones.Children.Add(Boton("⏮", "Anterior", delegate { Extras.Orden("antes"); }));
-        play = Boton("⏸", "Pausar", delegate { Extras.Orden(suena ? "pausa" : "play"); });
-        botones.Children.Add(play);
-        botones.Children.Add(Boton("⏭", "Siguiente", delegate { Extras.Orden("sigue"); }));
-        texto.Children.Add(botones);
-        Button cerrar = Boton("✕", "Ocultar", delegate { Hide(); });
-        cerrar.FontSize = 12;
-        cerrar.VerticalAlignment = VerticalAlignment.Top;
-        DockPanel d = new DockPanel();
-        DockPanel.SetDock(cerrar, Dock.Right);
-        d.Children.Add(cerrar);
-        Border marco = new Border { CornerRadius = new CornerRadius(14), ClipToBounds = true, Child = tapa, Width = 72, Height = 72, Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2A, 0x28, 0x26)) };
-        marco.Clip = new RectangleGeometry(new Rect(0, 0, 72, 72), 14, 14);
+        texto.Children.Add(origen);
+        Border marco = new Border { Width = 58, Height = 58, CornerRadius = new CornerRadius(13), Child = tapa, Background = B(255, 58, 56, 66),
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 14, ShadowDepth = 3, Direction = 270, Opacity = .35, Color = Colors.Black } };
+        tapa.Clip = new RectangleGeometry(new Rect(0, 0, 58, 58), 13, 13);
+        DockPanel arriba = new DockPanel();
         DockPanel.SetDock(marco, Dock.Left);
-        d.Children.Add(marco);
-        d.Children.Add(texto);
+        arriba.Children.Add(marco);
+        arriba.Children.Add(texto);
+
+        // barra fina con lo que pasó y lo que falta, como en iOS
+        lleno = new Border { CornerRadius = new CornerRadius(2), Background = B(235, 255, 255, 255), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
+        pista = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = B(60, 255, 255, 255), Child = lleno, Margin = new Thickness(0, 14, 0, 0) };
+        va = T(11, B(150, 255, 255, 255), FontWeights.Normal);
+        falta = T(11, B(150, 255, 255, 255), FontWeights.Normal);
+        DockPanel tiempos = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+        DockPanel.SetDock(falta, Dock.Right);
+        tiempos.Children.Add(falta);
+        tiempos.Children.Add(va);
+
+        Grid botones = new Grid { Margin = new Thickness(0, 2, 0, 0) };
+        for (int i = 0; i < 3; i++) botones.ColumnDefinitions.Add(new ColumnDefinition());
+        Button antes = Boton(Antes, "Anterior", 22, delegate { Extras.Orden("antes"); });
+        play = Boton(Pausa, "Pausar", 30, delegate { Extras.Orden(suena ? "pausa" : "play"); });
+        Button sigue = Boton(Sigue, "Siguiente", 22, delegate { Extras.Orden("sigue"); });
+        Grid.SetColumn(play, 1); Grid.SetColumn(sigue, 2);
+        botones.Children.Add(antes); botones.Children.Add(play); botones.Children.Add(sigue);
+
         StackPanel todo = new StackPanel();
-        todo.Children.Add(d);
-        todo.Children.Add(avance);
-        Content = new Border
-        {
-            CornerRadius = new CornerRadius(22), Padding = new Thickness(14, 12, 10, 14), Child = todo,
-            Background = new LinearGradientBrush(System.Windows.Media.Color.FromArgb(0xF0, 0x2A, 0x28, 0x26), System.Windows.Media.Color.FromArgb(0xF0, 0x16, 0x15, 0x13), 90),
-            BorderThickness = new Thickness(1),
-            BorderBrush = new LinearGradientBrush(System.Windows.Media.Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF), System.Windows.Media.Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), 90),
-        };
-        MouseLeftButtonDown += delegate { try { DragMove(); movida = true; } catch (InvalidOperationException) { } };
+        todo.Children.Add(arriba);
+        todo.Children.Add(pista);
+        todo.Children.Add(tiempos);
+        todo.Children.Add(botones);
+
+        LinearGradientBrush tinte = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(.35, 1) };
+        tinte.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(174, 62, 62, 74), 0));
+        tinte.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(212, 24, 24, 30), 1));
+        LinearGradientBrush borde = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(.6, 1) };
+        borde.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(120, 255, 255, 255), 0));
+        borde.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(22, 255, 255, 255), .45));
+        borde.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(55, 255, 255, 255), 1));
+        CornerRadius radio = new CornerRadius(28);
+        Grid capas = new Grid();
+        capas.Children.Add(new Border { CornerRadius = radio, Background = B(255, 28, 28, 34), Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 30, ShadowDepth = 9, Direction = 270, Opacity = .38, Color = Colors.Black } });
+        capas.Children.Add(new Border { CornerRadius = radio, Background = vidrio });
+        capas.Children.Add(new Border { CornerRadius = radio, Background = tinte, BorderBrush = borde, BorderThickness = new Thickness(1.2), Padding = new Thickness(16, 16, 16, 8), Child = todo });
+
+        cerrar = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = B(230, 70, 70, 78), BorderBrush = B(60, 255, 255, 255), BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(-7, -7, 0, 0), Cursor = Cursors.Hand, Opacity = 0, ToolTip = "Ocultar" };
+        TextBlock equis = new TextBlock { Text = "✕", FontSize = 10, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        cerrar.Child = equis;
+        cerrar.MouseLeftButtonUp += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; Hide(); };
+        capas.Children.Add(cerrar);
+        placa = new Border { Child = capas, Margin = new Thickness(10) };
+        Content = placa;
+
+        MouseEnter += delegate { cerrar.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, TimeSpan.FromMilliseconds(140))); };
+        MouseLeave += delegate { cerrar.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, TimeSpan.FromMilliseconds(200))); };
+        MouseLeftButtonDown += delegate { try { DragMove(); movida = true; Opacity = 0; DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) }; t.Tick += delegate { t.Stop(); Cartel.Vidrio(this, placa, vidrio); Opacity = 1; }; t.Start(); } catch (InvalidOperationException) { } };
         reloj.Tick += delegate { Avanzar(); };
         chau.Tick += delegate { chau.Stop(); if (!suena && !IsMouseOver) Hide(); };
     }
 
-    Button Boton(string t, string nombre, Action a)
+    // figuras rellenas, como los controles de iOS (en una caja de 24 x 24)
+    const string Pausa = "M6,4 H10 V20 H6 Z M14,4 H18 V20 H14 Z", Toca = "M7,3.5 L20,12 L7,20.5 Z", Antes = "M12,12 L22,5 V19 Z M2,12 L12,5 V19 Z", Sigue = "M12,12 L2,5 V19 Z M22,12 L12,5 V19 Z";
+
+    static System.Windows.Shapes.Path Figura(string d, double tam) { return new System.Windows.Shapes.Path { Data = Geometry.Parse(d), Fill = Brushes.White, Width = tam, Height = tam, Stretch = Stretch.Uniform, StrokeLineJoin = PenLineJoin.Round, Stroke = Brushes.White, StrokeThickness = 1.5 }; }
+
+    Button Boton(string glifo, string nombre, double tam, Action a)
     {
-        Button b = new Button { Content = t, FontSize = 20, Width = 44, Height = 36, Cursor = Cursors.Hand, Foreground = Brushes.White, Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = nombre };
+        Button b = new Button { Content = Figura(glifo, tam), Height = 48, Cursor = Cursors.Hand, Foreground = Brushes.White, Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = nombre, HorizontalAlignment = HorizontalAlignment.Center, Width = 64 };
         System.Windows.Automation.AutomationProperties.SetName(b, nombre);
         FrameworkElementFactory f = new FrameworkElementFactory(typeof(Border));
-        f.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+        f.SetValue(Border.CornerRadiusProperty, new CornerRadius(24));
         f.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(BackgroundProperty));
         FrameworkElementFactory c = new FrameworkElementFactory(typeof(ContentPresenter));
         c.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
         c.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
         f.AppendChild(c);
         b.Template = new ControlTemplate(typeof(Button)) { VisualTree = f };
-        b.MouseEnter += delegate { b.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)); };
+        ScaleTransform s = new ScaleTransform(1, 1);
+        b.RenderTransform = s; b.RenderTransformOrigin = new Point(.5, .5);
+        b.MouseEnter += delegate { b.Background = B(30, 255, 255, 255); };
         b.MouseLeave += delegate { b.Background = Brushes.Transparent; };
+        b.PreviewMouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { e.Handled = false; s.ScaleX = s.ScaleY = .88; };
+        b.PreviewMouseLeftButtonUp += delegate
+        {
+            var x = new System.Windows.Media.Animation.DoubleAnimation(.88, 1, TimeSpan.FromMilliseconds(420)) { EasingFunction = new System.Windows.Media.Animation.ElasticEase { Oscillations = 2, Springiness = 5 } };
+            s.BeginAnimation(ScaleTransform.ScaleXProperty, x); s.BeginAnimation(ScaleTransform.ScaleYProperty, x);
+        };
         b.Click += delegate { a(); };
+        b.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { e.Handled = true; }; // no arrastra la ventana
         return b;
     }
+
+    static string Reloj(double ms) { int s = (int)Math.Max(0, ms / 1000); return s / 60 + ":" + (s % 60).ToString("00"); }
 
     void Avanzar()
     {
         double ya = pos + (suena ? (DateTime.UtcNow - desde).TotalMilliseconds * (ritmo <= 0 ? 1 : ritmo) : 0);
-        avance.Value = dur > 0 ? Math.Max(0, Math.Min(1, ya / dur)) : 0;
+        double p = dur > 0 ? Math.Max(0, Math.Min(1, ya / dur)) : 0;
+        lleno.Width = Math.Max(0, pista.ActualWidth * p);
+        va.Text = dur > 0 ? Reloj(Math.Min(ya, dur)) : "";
+        falta.Text = dur > 0 ? "-" + Reloj(dur - Math.Min(ya, dur)) : "";
     }
 
     public static void Poner(string titulo, string artista, string app, string equipo, bool suena, double pos, double dur, double ritmo)
@@ -646,10 +702,10 @@ class Reproductor : Window
         if (titulo == "") { r.suena = false; r.chau.Start(); return; }
         r.titulo.Text = titulo;
         r.artista.Text = artista;
-        r.origen.Text = ((app == "" ? "" : app + " · ") + (equipo == "" ? "celular" : equipo)).ToUpperInvariant();
+        r.origen.Text = (app == "" ? "" : app + " · ") + (equipo == "" ? "celular" : equipo);
         r.suena = suena;
         r.pos = pos; r.dur = dur; r.ritmo = ritmo; r.desde = DateTime.UtcNow;
-        r.play.Content = suena ? "⏸" : "▶";
+        r.play.Content = Figura(suena ? Pausa : Toca, 30);
         r.play.ToolTip = suena ? "Pausar" : "Reproducir";
         r.Avanzar();
         if (suena)
@@ -658,8 +714,10 @@ class Reproductor : Window
             r.reloj.Start();
             if (!r.IsVisible)
             {
+                r.Opacity = 0;
                 r.Show();
-                if (!r.movida) { Rect w = SystemParameters.WorkArea; r.UpdateLayout(); r.Left = w.Left + 14; r.Top = w.Bottom - (r.ActualHeight > 0 ? r.ActualHeight : 120) - 14; }
+                if (!r.movida) { Rect w = SystemParameters.WorkArea; r.UpdateLayout(); r.Left = w.Left + 4; r.Top = w.Bottom - (r.ActualHeight > 0 ? r.ActualHeight : 180) - 4; }
+                r.Dispatcher.BeginInvoke(new Action(delegate { Cartel.Vidrio(r, r.placa, r.vidrio); r.Opacity = 1; r.Avanzar(); }), DispatcherPriority.ContextIdle);
             }
         }
         else { r.reloj.Stop(); r.chau.Start(); }

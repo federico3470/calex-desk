@@ -19,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Calex Desk")]
 [assembly: AssemblyProduct("Calex Desk")]
-[assembly: AssemblyVersion("1.15.0.0")]
+[assembly: AssemblyVersion("1.16.0.0")]
 
 // ---------- Bluetooth ----------
 
@@ -715,6 +715,7 @@ class Programa : Application
         };
         Extras.Hilo = Dispatcher;
         Extras.Enlace = delegate { return enlace; };
+        Extras.Rapido = Rapido;
         new WindowInteropHelper(v).EnsureHandle(); // aunque arranque oculta, escucha lo que copiás
         cursor = new Cursor(delegate { return enlace; });
         E<TextBlock>("cursorTexto").Text = "Pasar el cursor al celular por el medio del borde de abajo del " + cursor.Monitor;
@@ -819,10 +820,39 @@ class Programa : Application
             : cursor.Afuera ? "El cursor y el teclado están en el celular. Subí el cursor o apretá Esc para traerlos." : "Conectado";
     }
 
+    volatile Enlace rapido;
+
+    /// <summary>El celular abrió una puerta por Wi-Fi: los archivos van por ahí, mucho más rápido que por Bluetooth.</summary>
+    void Rapido(string ip, int puerto, string clave)
+    {
+        Enlace principal = enlace;
+        if (principal == null || puerto <= 0 || !System.Text.RegularExpressions.Regex.IsMatch(ip, @"^(10|172|192)\.[0-9.]+$") || !System.Text.RegularExpressions.Regex.IsMatch(clave, "^[0-9a-f]{32}$")) return;
+        new Thread(delegate()
+        {
+            TcpClient t = new TcpClient { NoDelay = true, ReceiveBufferSize = 1 << 20, SendBufferSize = 1 << 20 };
+            try
+            {
+                IAsyncResult c = t.BeginConnect(ip, puerto, null, null);
+                if (!c.AsyncWaitHandle.WaitOne(4000)) { t.Close(); return; } // otra red: sigue por Bluetooth
+                t.EndConnect(c);
+                NetworkStream s = t.GetStream();
+                byte[] k = Encoding.ASCII.GetBytes(clave + "\n");
+                s.Write(k, 0, k.Length);
+                Enlace r = new Enlace(s) { Carpeta = Recibidos, Avance = principal.Avance, Fin = principal.Fin };
+                r.Cerrado = delegate { if (rapido == r) rapido = null; };
+                Enlace viejo = rapido;
+                rapido = r;
+                if (viejo != null) viejo.Cerrar();
+                r.Empezar();
+            }
+            catch (Exception) { t.Close(); }
+        }) { IsBackground = true }.Start();
+    }
+
     void Enviar(string[] l)
     {
         if (l == null) return;
-        Enlace e = enlace;
+        Enlace e = rapido ?? enlace;
         if (e == null) { Anotar("aviso", "Primero conectá un celular.", true); return; }
         foreach (string r in l)
             if (File.Exists(r)) { Anotar("s" + Path.GetFileName(r), Path.GetFileName(r) + " · en espera", false); e.Archivo(r); }
@@ -875,7 +905,7 @@ class Programa : Application
                 };
                 e.Avance = delegate(string n, bool sale, int p) { if (n.StartsWith(Respaldo.Prefijo)) return; Aca(delegate { Anotar((sale ? "s" : "r") + n, n + (sale ? " · enviando " : " · recibiendo ") + p + " %", false); }); };
                 e.Fin = delegate(string n, bool sale, string error) { if (n.StartsWith(Respaldo.Prefijo)) { if (error == null) Aca(delegate { Anotar("respaldo", "Respaldo del celular: llegó " + n.Substring(n.IndexOf('~') + 1), false); }); return; } Aca(delegate { Anotar((sale ? "s" : "r") + n, n + " · " + (error ?? (sale ? "enviado" : "recibido")), error != null); }); };
-                e.Cerrado = delegate { Luces.Color(""); cursor.Hay = cursor.Panel = false; cursor.Volver(0.5); Aca(delegate { Visor.Poner(""); Reproductor.Esconder(); Bateria.Fuera(); }); fin.Set(); };
+                e.Cerrado = delegate { Enlace r = rapido; rapido = null; if (r != null) r.Cerrar(); Luces.Color(""); cursor.Hay = cursor.Panel = false; cursor.Volver(0.5); Aca(delegate { Visor.Poner(""); Reproductor.Esconder(); Bateria.Fuera(); }); fin.Set(); };
                 enlace = e;
                 e.Empezar();
                 try { e.Decir(Extras.Equipo()); } catch (Exception) { } // para que el celular sepa cómo prenderla
