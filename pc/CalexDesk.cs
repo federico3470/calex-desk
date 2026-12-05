@@ -19,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Calex Desk")]
 [assembly: AssemblyProduct("Calex Desk")]
-[assembly: AssemblyVersion("1.12.0.0")]
+[assembly: AssemblyVersion("1.13.0.0")]
 
 // ---------- Bluetooth ----------
 
@@ -119,7 +119,7 @@ class Medidor
         cuando = DateTime.UtcNow; baja = b; sube = s;
         const double G = 1073741824.0;
         StringBuilder j = new StringBuilder("{\"t\":\"pc\",\"nombre\":" + T(Environment.MachineName) + ",\"cpu\":" + N(Math.Max(0, uso)).Split('.')[0] + ",\"cpuN\":" + T(cpu) + ",\"ram\":" + N((m.total - m.libre) / G) + ",\"ramT\":" + N(m.total / G)
-            + ",\"baja\":" + N(Math.Max(0, kb)) + ",\"sube\":" + N(Math.Max(0, ks)) + ",\"prendida\":" + GetTickCount64() / 60000 + ",\"juego\":" + (Actividad.Juego() ? 1 : 0) + ",\"llamada\":" + (Actividad.Llamada() ? 1 : 0));
+            + ",\"baja\":" + N(Math.Max(0, kb)) + ",\"sube\":" + N(Math.Max(0, ks)) + ",\"prendida\":" + GetTickCount64() / 60000 + ",\"juego\":" + (Opciones.Si("robot") && Actividad.Juego() ? 1 : 0) + ",\"llamada\":" + (Opciones.Si("robot") && Actividad.Llamada() ? 1 : 0));
         string[] g = (placa ?? "").Split(',');
         int x;
         if (g.Length == 4 && int.TryParse(g[0].Trim(), out x)) j.Append(",\"gpu\":" + x + ",\"gpuC\":" + g[1].Trim() + ",\"vram\":" + N(double.Parse(g[2], CultureInfo.InvariantCulture) / 1024) + ",\"vramT\":" + N(double.Parse(g[3], CultureInfo.InvariantCulture) / 1024));
@@ -169,6 +169,7 @@ class Cursor
 
     public volatile bool Hay;    // el celular tiene la app a la vista
     public volatile bool Activo; // el paso del cursor está prendido
+    public volatile bool Atajos; // Ctrl + Enter + número y Ctrl + AltGr
     public volatile bool Panel;  // en el celular están abiertas las notificaciones
     readonly Stopwatch reloj = Stopwatch.StartNew();
     bool ctrl, altGr;
@@ -319,7 +320,7 @@ class Cursor
         if (k.vk == 0xA2 || k.vk == 0xA3) { if (k.scan != 0x21D) ctrl = baja; }
         else if (k.vk == 0xA5)
         {
-            Enlace v = baja && !altGr && ctrl ? Vivo() : null;
+            Enlace v = baja && !altGr && ctrl && Atajos ? Vivo() : null;
             if (v != null) v.Decir("n");
             altGr = baja;
         }
@@ -334,7 +335,7 @@ class Cursor
         {
             if (sobra) { if (!baja) sobra = false; return (IntPtr)1; } // ya se entregó: se ignora hasta soltarlo
             if (baja && enter) return (IntPtr)1;
-            if (baja && (GetAsyncKeyState(0x11) & 0x8000) != 0 && Vivo() != null) { enter = true; atajo = false; return (IntPtr)1; }
+            if (baja && Atajos && (GetAsyncKeyState(0x11) & 0x8000) != 0 && Vivo() != null) { enter = true; atajo = false; return (IntPtr)1; }
             if (!baja && enter)
             {
                 enter = false;
@@ -421,7 +422,7 @@ class Programa : Application
 {
     const string Vista = @"
 <Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-  Title='Calex Desk' Width='780' Height='500' MinWidth='640' MinHeight='420' WindowStartupLocation='CenterScreen' Background='#0D0C0B' Foreground='White' FontFamily='Segoe UI Variable Text, Segoe UI' FontSize='15' AllowDrop='True' UseLayoutRounding='True'>
+  Title='Calex Desk' Width='780' Height='590' MinWidth='640' MinHeight='560' WindowStartupLocation='CenterScreen' Background='#0D0C0B' Foreground='White' FontFamily='Segoe UI Variable Text, Segoe UI' FontSize='15' AllowDrop='True' UseLayoutRounding='True'>
   <Window.Resources>
     <Style TargetType='Button'>
       <Setter Property='Foreground' Value='White'/><Setter Property='Background' Value='#2A2826'/><Setter Property='Padding' Value='16,10'/><Setter Property='Cursor' Value='Hand'/>
@@ -433,6 +434,22 @@ class Programa : Application
           <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='White'/></Trigger>
         </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style TargetType='ScrollBar'>
+      <Setter Property='Width' Value='8'/><Setter Property='MinWidth' Value='8'/>
+      <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
+        <Track x:Name='PART_Track' IsDirectionReversed='True'>
+          <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border Width='4' CornerRadius='2' Background='#5A554E' HorizontalAlignment='Right'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+        </Track></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key='llave' TargetType='CheckBox'>
+      <Setter Property='Cursor' Value='Hand'/><Setter Property='VerticalAlignment' Value='Center'/>
+      <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='CheckBox'>
+        <Border x:Name='b' Width='46' Height='26' CornerRadius='13' Background='#4A4641' BorderThickness='2' BorderBrush='Transparent'><Ellipse x:Name='o' Width='16' Height='16' Fill='White' HorizontalAlignment='Left' Margin='3,0'/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property='IsChecked' Value='True'><Setter TargetName='b' Property='Background' Value='#F2E6CE'/><Setter TargetName='o' Property='Fill' Value='#141210'/><Setter TargetName='o' Property='HorizontalAlignment' Value='Right'/></Trigger>
+          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='White'/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
   </Window.Resources>
   <Grid Margin='26,22'>
     <Grid.ColumnDefinitions><ColumnDefinition Width='236'/><ColumnDefinition Width='26'/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -441,6 +458,7 @@ class Programa : Application
       <StackPanel DockPanel.Dock='Bottom'>
         <CheckBox x:Name='cursor' Foreground='White' VerticalContentAlignment='Center'><TextBlock x:Name='cursorTexto' TextWrapping='Wrap' Margin='8,0,0,0'/></CheckBox>
         <TextBlock Foreground='#B8B2A8' FontSize='13' TextWrapping='Wrap' Margin='0,12,0,0' Text='Ctrl + Enter + número cambia el apartado del celular, en el orden en que los deslizás. El 1 es el robot y el 0 bloquea la pantalla. Ctrl + AltGr abre las notificaciones y la rueda las pasa.'/>
+        <Button x:Name='configurar' Content='Configuración' Margin='0,14,0,0' HorizontalAlignment='Left'/>
       </StackPanel>
       <StackPanel>
         <StackPanel x:Name='telefonos'/>
@@ -465,13 +483,42 @@ class Programa : Application
         <ScrollViewer VerticalScrollBarVisibility='Auto'><StackPanel x:Name='lista'/></ScrollViewer>
       </DockPanel>
     </Grid>
+    <Grid x:Name='configuracion' Grid.ColumnSpan='3' Background='#0D0C0B' Visibility='Collapsed'>
+      <DockPanel>
+        <DockPanel DockPanel.Dock='Top' Margin='0,0,0,20'>
+          <Button x:Name='volver' DockPanel.Dock='Right' Content='Volver' IsCancel='True'/>
+          <TextBlock Text='Configuración' FontSize='22' FontWeight='SemiBold' VerticalAlignment='Center'/>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility='Auto' Margin='0,0,-14,0'><StackPanel Margin='0,0,6,0'>
+        <Border CornerRadius='18' Background='#1B1917' Padding='22,18'>
+          <DockPanel>
+            <Button x:Name='actualizar' DockPanel.Dock='Right' Content='Buscar actualizaciones' Background='#F2E6CE' Foreground='#141210' FontWeight='SemiBold' VerticalAlignment='Center' Margin='18,0,0,0'/>
+            <StackPanel VerticalAlignment='Center'>
+              <TextBlock Text='Actualizaciones' FontSize='17' FontWeight='SemiBold'/>
+              <TextBlock x:Name='version' Foreground='#B8B2A8' TextWrapping='Wrap' Margin='0,4,0,0'/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border CornerRadius='18' Background='#1B1917' Padding='22,8' Margin='0,14,0,0'><StackPanel x:Name='opciones'/></Border>
+        <Border CornerRadius='18' Background='#1B1917' Padding='22,18' Margin='0,14,0,0'>
+          <DockPanel>
+            <Button x:Name='otraCarpeta' DockPanel.Dock='Right' Content='Cambiar carpeta' VerticalAlignment='Center' Margin='18,0,0,0'/>
+            <StackPanel VerticalAlignment='Center'>
+              <TextBlock Text='Archivos recibidos' FontSize='17' FontWeight='SemiBold'/>
+              <TextBlock x:Name='donde' Foreground='#B8B2A8' TextTrimming='CharacterEllipsis' Margin='0,4,0,0'/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        </StackPanel></ScrollViewer>
+      </DockPanel>
+    </Grid>
   </Grid>
 </Window>";
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int t);
 
     static readonly string Guardado = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CalexDesk", "celular.txt");
-    static readonly string Recibidos = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Calex");
+    static string Recibidos { get { return Opciones.Dato("carpeta", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Calex")); } }
 
     Window v;
     volatile Enlace enlace;
@@ -485,10 +532,152 @@ class Programa : Application
     T E<T>(string n) where T : class { return v.FindName(n) as T; }
     void Aca(Action a) { Dispatcher.BeginInvoke(a); }
 
-    [STAThread] static void Main()
+    static Mutex unica; // una sola copia abierta a la vez
+    Version hay;        // versión nueva encontrada
+
+    static EventWaitHandle llamado;
+    bool oculta;
+    System.Windows.Forms.NotifyIcon icono;
+
+    void Mostrar()
+    {
+        v.Show();
+        if (v.WindowState == WindowState.Minimized) v.WindowState = WindowState.Normal;
+        v.Activate();
+    }
+
+    void Salir()
+    {
+        cursor.Volver(0.5);
+        medidor.Parar();
+        if (icono != null) icono.Dispose();
+        Environment.Exit(0);
+    }
+
+    /// <summary>El icono al lado del reloj existe solo si la app puede quedar ahí.</summary>
+    void Icono()
+    {
+        bool si = Opciones.Si("fondo");
+        if (si == (icono != null)) return;
+        if (!si) { icono.Dispose(); icono = null; return; }
+        icono = new System.Windows.Forms.NotifyIcon { Text = "Calex Desk", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location), Visible = true };
+        icono.MouseClick += delegate(object o, System.Windows.Forms.MouseEventArgs e) { if (e.Button == System.Windows.Forms.MouseButtons.Left) Aca(Mostrar); };
+        icono.ContextMenuStrip = new System.Windows.Forms.ContextMenuStrip();
+        icono.ContextMenuStrip.Items.Add("Abrir Calex Desk", null, delegate { Aca(Mostrar); });
+        icono.ContextMenuStrip.Items.Add("Salir", null, delegate { Aca(Salir); });
+    }
+
+    void Opcion(string clave, string titulo, string detalle, Action cambio)
+    {
+        CheckBox k = new CheckBox { Style = (Style)v.FindResource("llave"), IsChecked = Opciones.Si(clave), Margin = new Thickness(18, 0, 0, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(k, titulo);
+        StackPanel t = new StackPanel();
+        t.Children.Add(new TextBlock { Text = titulo, FontSize = 16 });
+        t.Children.Add(new TextBlock { Text = detalle, FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(0xB8, 0xB2, 0xA8)) });
+        DockPanel d = new DockPanel { Margin = new Thickness(0, 10, 0, 10), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
+        DockPanel.SetDock(k, Dock.Right);
+        d.Children.Add(k);
+        d.Children.Add(t);
+        t.MouseLeftButtonUp += delegate { k.IsChecked = k.IsChecked != true; };
+        RoutedEventHandler h = delegate { Opciones.Poner(clave, k.IsChecked == true); cambio(); };
+        k.Checked += h;
+        k.Unchecked += h;
+        E<StackPanel>("opciones").Children.Add(d);
+    }
+
+    void Configurar()
+    {
+        Opcion("arranque", "Abrir con Windows", "Arranca sola, sin mostrar la ventana.", delegate { });
+        Opcion("fondo", "Seguir abierta al cerrar la ventana", "Queda al lado del reloj, conectada con el celular.", Icono);
+        Opcion("atajos", "Atajos del teclado", "Ctrl + Enter + número y Ctrl + AltGr.", delegate { cursor.Atajos = Opciones.Si("atajos"); });
+        Opcion("voz", "Órdenes por voz", "El celular puede bloquear la PC, cambiar el volumen y sacar capturas.", delegate { });
+        Opcion("robot", "El robot reacciona a la PC", "Usa auriculares en los juegos y se queda callado en las llamadas.", delegate { });
+        Opcion("novedades", "Avisar si hay una versión nueva", "Se fija al abrir la app. Nunca la instala sin preguntarte.", delegate { });
+        cursor.Atajos = Opciones.Si("atajos");
+        if (Opciones.Si("arranque")) Opciones.Poner("arranque", true); // por si la app cambió de carpeta
+        Icono();
+        E<TextBlock>("donde").Text = Recibidos;
+        E<Button>("otraCarpeta").Click += delegate
+        {
+            using (System.Windows.Forms.FolderBrowserDialog d = new System.Windows.Forms.FolderBrowserDialog { Description = "Dónde guardar lo que llega del celular", SelectedPath = Recibidos })
+            {
+                if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+                Opciones.Guardar("carpeta", d.SelectedPath);
+                E<TextBlock>("donde").Text = d.SelectedPath;
+                Enlace e = enlace;
+                if (e != null) e.Carpeta = d.SelectedPath;
+            }
+        };
+        new Thread(delegate() { while (true) { llamado.WaitOne(); Aca(Mostrar); } }) { IsBackground = true }.Start();
+        new Thread(delegate()
+        {
+            Thread.Sleep(5000);
+            Novedad.Limpiar();
+            if (!Opciones.Si("novedades")) return;
+            try
+            {
+                Version u = Novedad.Ultima();
+                if (u > Novedad.Actual) Aca(delegate
+                {
+                    if (hay != null || !E<Button>("actualizar").IsEnabled) return;
+                    hay = u;
+                    E<Button>("configurar").Content = "Configuración · hay versión nueva";
+                    E<Button>("actualizar").Content = "Instalar la " + u;
+                    E<TextBlock>("version").Text = "Está disponible la " + u + ". Tenés la " + Novedad.Actual + ".";
+                });
+            }
+            catch (Exception) { } // sin internet: se puede buscar a mano
+        }) { IsBackground = true }.Start();
+    }
+
+    /// <summary>El mismo botón busca y, si hay algo nuevo, instala.</summary>
+    void Actualizar()
+    {
+        Button b = E<Button>("actualizar");
+        TextBlock t = E<TextBlock>("version");
+        Version esta = hay;
+        b.IsEnabled = false;
+        t.Text = esta == null ? "Buscando…" : "Descargando la " + esta + "…";
+        new Thread(delegate()
+        {
+            string dice, boton = "Buscar actualizaciones";
+            bool lista = false;
+            try
+            {
+                if (esta != null)
+                {
+                    Novedad.Instalar(esta, delegate(int p) { Aca(delegate { if (!b.IsEnabled) t.Text = "Descargando la " + esta + " · " + p + " %"; }); });
+                    dice = "Abriendo la " + esta + "…";
+                    lista = true;
+                }
+                else
+                {
+                    Version u = Novedad.Ultima();
+                    if (u > Novedad.Actual) { hay = u; dice = "Está disponible la " + u + ". Tenés la " + Novedad.Actual + "."; boton = "Instalar la " + u; }
+                    else dice = "Tenés la " + Novedad.Actual + ", la más nueva.";
+                }
+            }
+            catch (UnauthorizedAccessException) { dice = "Windows no deja cambiar archivos en esta carpeta. Mové Calex Desk a otra, por ejemplo Documentos, y probá de nuevo."; hay = null; }
+            catch (WebException) { dice = "No se pudo conectar con GitHub. Revisá internet y probá de nuevo."; hay = null; }
+            catch (Exception x) { dice = "No se pudo actualizar: " + x.Message; hay = null; }
+            Aca(delegate
+            {
+                t.Text = dice;
+                b.Content = boton;
+                b.IsEnabled = !lista;
+                if (!lista) return;
+                unica.Close(); // le deja el lugar a la nueva
+                Process.Start(Assembly.GetExecutingAssembly().Location);
+                Salir();
+            });
+        }) { IsBackground = true }.Start();
+    }
+
+    [STAThread] static void Main(string[] a)
     {
         bool nuevo;
-        using (new Mutex(true, "CalexDesk-PC", out nuevo)) { if (nuevo) new Programa().Run(); }
+        llamado = new EventWaitHandle(false, EventResetMode.AutoReset, "CalexDesk-PC-abrir");
+        using (unica = new Mutex(true, "CalexDesk-PC", out nuevo)) { if (nuevo) new Programa { oculta = a.Length > 0 && a[0] == "-oculta" }.Run(); else llamado.Set(); } // ya estaba abierta: la muestra
     }
 
     protected override void OnStartup(StartupEventArgs a)
@@ -505,7 +694,8 @@ class Programa : Application
         CheckBox c = E<CheckBox>("cursor");
         c.Checked += delegate { cursor.Activo = true; };
         c.Unchecked += delegate { cursor.Activo = false; };
-        c.IsChecked = true;
+        c.IsChecked = Opciones.Si("cursor");
+        c.Click += delegate { Opciones.Poner("cursor", c.IsChecked == true); };
         cursor.Cambio = delegate { Aca(Pintar); };
         cursor.Pegar = delegate
         {
@@ -524,14 +714,21 @@ class Programa : Application
         };
         E<Button>("vincular").Click += delegate { Process.Start("ms-settings:bluetooth"); };
         E<Button>("carpeta").Click += delegate { Directory.CreateDirectory(Recibidos); Process.Start("explorer.exe", "\"" + Recibidos + "\""); };
+        E<TextBlock>("version").Text = "Tenés la versión " + Novedad.Actual;
+        E<Button>("configurar").Click += delegate { E<Grid>("configuracion").Visibility = Visibility.Visible; E<Button>("actualizar").Focus(); };
+        E<Button>("volver").Click += delegate { E<Grid>("configuracion").Visibility = Visibility.Collapsed; E<Button>("configurar").Focus(); };
+        E<Button>("actualizar").Click += delegate { Actualizar(); };
+        Configurar();
         v.DragEnter += delegate(object o, DragEventArgs e) { E<TextBlock>("zonaTexto").Text = "Soltá para enviar"; };
         v.DragLeave += delegate { E<TextBlock>("zonaTexto").Text = "Soltá archivos acá"; };
         v.DragOver += delegate(object o, DragEventArgs e) { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
         v.Drop += delegate(object o, DragEventArgs e) { E<TextBlock>("zonaTexto").Text = "Soltá archivos acá"; Enviar(e.Data.GetData(DataFormats.FileDrop) as string[]); };
         v.Activated += delegate { Buscar(); };
-        v.Closed += delegate { cursor.Volver(0.5); medidor.Parar(); Environment.Exit(0); };
+        v.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e) { if (icono != null) { e.Cancel = true; v.Hide(); } };
+        v.Closed += delegate { Salir(); };
         Buscar();
-        v.Show();
+        if (oculta && icono == null) v.WindowState = WindowState.Minimized;
+        if (!oculta || icono == null) v.Show();
         new Thread(Conectar) { IsBackground = true }.Start();
         new Thread(Contar) { IsBackground = true }.Start();
         new Thread(delegate() { suena.Seguir(delegate { return cursor.Afuera ? null : enlace; }); }) { IsBackground = true }.Start();
@@ -628,7 +825,7 @@ class Programa : Application
                     else if (m.StartsWith("o ")) suena.Orden(m.Substring(2));
                     else if (m.StartsWith("c "))
                     {
-                        string hecho = Pedidos.Hacer(m.Substring(2));
+                        string hecho = Opciones.Si("voz") ? Pedidos.Hacer(m.Substring(2)) : "La PC tiene apagadas las órdenes por voz";
                         if (hecho != "") e.Decir("{\"t\":\"hecho\",\"s\":\"" + hecho + "\"}");
                     }
                     else if (m.StartsWith("u ") && System.Text.RegularExpressions.Regex.IsMatch(m.Substring(2), @"^(spotify:(playlist|album|artist):[A-Za-z0-9]{10,40}|https://music\.youtube\.com/playlist\?list=[A-Za-z0-9_-]{10,80})$"))
