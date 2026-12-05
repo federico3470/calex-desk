@@ -371,7 +371,7 @@ final class Central implements Enlace.Oyente {
             JSONObject j;
             try { j = new JSONObject(s); } catch (JSONException e) { return; }
             if ("orden".equals(j.optString("t"))) { local.orden(j.optString("o"), j.optLong("pos")); return; }
-            if ("pc".equals(j.optString("t")) || "pagina".equals(j.optString("t"))) { for (Vista v : vistas) v.dePc(j); return; }
+            if ("pc".equals(j.optString("t")) || "hecho".equals(j.optString("t")) || "pagina".equals(j.optString("t"))) { for (Vista v : vistas) v.dePc(j); return; }
             if ("aviso".equals(j.optString("t"))) { mostrarAviso(j.optString("app"), j.optString("quien"), j.optString("texto")); return; }
             if ("sonar".equals(j.optString("t"))) { timbrar(); return; }
             if ("copiar".equals(j.optString("t"))) {

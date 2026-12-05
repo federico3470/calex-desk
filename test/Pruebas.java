@@ -81,6 +81,12 @@ public class Pruebas {
         igual(Ordenes.leer("cal ex son roja té"), Cara.SONROJO);
         igual(Ordenes.leer("hey cal ex baila"), Cara.FIESTA);
         igual(Ordenes.leer("cal ex"), Ordenes.NADA);
+        igual(Ordenes.paraPc(Ordenes.leer("cal ex bloquea la pc")), "bloquear");
+        igual(Ordenes.paraPc(Ordenes.leer("hey cal ex subí el volumen [unk]")), "subir");
+        igual(Ordenes.paraPc(Ordenes.leer("cal ex abrí youtube")), "youtube");
+        igual(Ordenes.paraPc(Ordenes.leer("cal ex saca una captura")), "captura");
+        igual(Ordenes.leer("bloquea la pc"), Ordenes.NADA); // sin el nombre no hace nada
+        igual(Ordenes.paraPc(Ordenes.leer("cal ex baila")), "null");
         igual(Ordenes.leer("cuál es"), Ordenes.NADA);
         igual(Ordenes.leer("[unk]"), Ordenes.NADA);
         igual(Listas.reconocer("Mirá https://open.spotify.com/intl-es/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc"), "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M");

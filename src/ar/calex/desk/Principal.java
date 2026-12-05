@@ -85,7 +85,7 @@ public class Principal extends Activity implements Central.Vista {
             @Override public void hablar() { charlarConVoz(); }
         });
         clima = new Clima(this, new Clima.Vista() {
-            @Override public void dia(String i, String k, String a) { cara.dia(i, k, a); }
+            @Override public void dia(String i, String k, String a) { cara.dia(i, k, a); if (saludando == 2) subtitulo(clima.resumen()); if (bloqueo != null) bloqueo.invalidate(); madrugar(); }
             @Override public void avisar(String t, int g) {
                 Principal.this.avisar(t);
                 if (paginas.pagina() == CARA && cara.estado() == Cara.LIBRE) cara.gesto(g);
@@ -181,7 +181,7 @@ public class Principal extends Activity implements Central.Vista {
         enlace();
         archivos.volver();
         if (bienvenida != null) bienvenida.volver();
-        cara.mostrar(bienvenida == null && paginas.pagina() == CARA);
+        cara.mostrar(bienvenida == null && bloqueo == null && paginas.pagina() == CARA);
         tocado();
         vigilar();
         if (bienvenida == null && pref.getBoolean("hey", true) && !tiene(Manifest.permission.RECORD_AUDIO) && !pref.getBoolean("pidioMic", false)) {
@@ -189,12 +189,17 @@ public class Principal extends Activity implements Central.Vista {
             pedirMicrofono(this::vigilar);
         }
         clima.empezar();
+        madrugar();
+        hilo.postDelayed(this::buenDia, 900);
         hilo.postDelayed(charla::preparar, 2500); // así Calex abre al instante
         if (cara.cuenta() > 0) hilo.postDelayed(alarma, Math.max(0, cara.cuenta() - System.currentTimeMillis()));
     }
 
     @Override protected void onPause() {
         abierta = false;
+        if (saludando > 0) subtitulo("");
+        saludando = 0;
+        madrugar();
         clima.parar();
         central.dejar(this);
         central.frente(false);
@@ -216,7 +221,7 @@ public class Principal extends Activity implements Central.Vista {
     void ir(int i) { paginas.ir(i, true); }
 
     private void cambio(int i) {
-        cara.mostrar(i == CARA && bienvenida == null);
+        cara.mostrar(i == CARA && bienvenida == null && bloqueo == null);
         musica.mostrar(i == MUSICA);
         if (charla.getParent() != null) charla.mostrar(i == CALEX);
         if (i != CALEX && i != ARCHIVOS) sinTeclado();
@@ -232,6 +237,7 @@ public class Principal extends Activity implements Central.Vista {
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_UP) tocado(); else acelerar();
+        if (a == MotionEvent.ACTION_UP && atento) hilo.post(this::buenDia);
         return super.dispatchTouchEvent(e);
     }
 
@@ -249,7 +255,7 @@ public class Principal extends Activity implements Central.Vista {
         if (s > 0) hilo.postDelayed(ocio, s * 1000L);
     }
 
-    private boolean ocupado() { return panel != null || bienvenida != null || lampara != null || !hojas.isEmpty() || tecladoAbierto || charla.ocupado() || archivos.ocupado(); }
+    private boolean ocupado() { return bloqueo != null || panel != null || bienvenida != null || lampara != null || !hojas.isEmpty() || tecladoAbierto || charla.ocupado() || archivos.ocupado(); }
 
     private void ocioso() {
         if (ocupado()) { programarOcio(); return; }
@@ -292,7 +298,7 @@ public class Principal extends Activity implements Central.Vista {
     @Override public void enlace() {
         boolean hay = central.conPc();
         if (hay && !paginas.esta(PC)) { paginas.aparecer(PC, 1); avisar("PC conectada. Su monitoreo está al lado del robot."); }
-        else if (!hay) { paginas.desaparecer(PC); puntero.salir(); }
+        else if (!hay) { paginas.desaparecer(PC); puntero.salir(); sinPc(); }
         tecladoDeLaPc();
         ajustes.refrescar();
         charla.sesion();
@@ -342,6 +348,7 @@ public class Principal extends Activity implements Central.Vista {
     @Override public void aviso(String app, String quien, String texto) {
         String t = (app.isEmpty() ? "" : app + " · ") + quien + (texto.isEmpty() ? "" : "\n" + texto);
         int e = cara.estado();
+        if (bloqueo != null) { avisar(app.isEmpty() ? "Notificación nueva" : app + " · notificación nueva"); return; } // bloqueada no muestra quién ni qué
         if (bienvenida != null || paginas.pagina() != CARA || e == Cara.ESCUCHA || e == Cara.PIENSA || e == Cara.HABLA) { avisar(t); return; }
         acelerar();
         brillo(-1);
@@ -378,6 +385,7 @@ public class Principal extends Activity implements Central.Vista {
 
     private void alternarAvisos() {
         tocado();
+        if (bloqueo != null) { bloqueo.ayudar(); return; }
         if (panel != null) { cerrarAvisos(); return; }
         if (bienvenida != null) return;
         panel = new PanelAvisos(this);
@@ -401,6 +409,7 @@ public class Principal extends Activity implements Central.Vista {
 
     /** Rueda del mouse: pasa notificaciones; en el robot y en música, que no tienen nada que bajar, pasa de apartado. */
     private boolean girar(int d) {
+        if (bloqueo != null) return true;
         if (panel != null) { panel.mover(d); return true; }
         if (!hojas.isEmpty() || bienvenida != null || (paginas.pagina() != CARA && paginas.pagina() != MUSICA)) return false;
         long ya = System.currentTimeMillis();
@@ -411,6 +420,7 @@ public class Principal extends Activity implements Central.Vista {
     /** Escribe donde esté el cursor de texto; si no hay ninguno, le escribe a Calex. */
     private void escribir(String s) {
         tocado();
+        if (bloqueo != null) { bloqueo.ayudar(); return; }
         View f = getCurrentFocus();
         if (!(f instanceof EditText)) {
             if (bienvenida != null || !hojas.isEmpty()) return;
@@ -426,6 +436,7 @@ public class Principal extends Activity implements Central.Vista {
     /** Teclas que no escriben: borrar, flechas, Enter. El segundo dato dice si va con Ctrl. */
     private void tecla(String[] t) {
         tocado();
+        if (bloqueo != null) { bloqueo.ayudar(); return; }
         int k;
         try { k = Integer.parseInt(t[0]); } catch (NumberFormatException e) { return; }
         View f = getCurrentFocus();
@@ -439,15 +450,111 @@ public class Principal extends Activity implements Central.Vista {
     }
 
     @Override public void dePc(org.json.JSONObject j) {
-        if (j.has("n")) { tocado(); atajo(j.optInt("n")); } else pc.poner(j);
+        if (j.has("n")) { tocado(); atajo(j.optInt("n")); return; }
+        if ("hecho".equals(j.optString("t"))) { avisar(j.optString("s")); return; }
+        pc.poner(j);
+        // promedio de unos segundos, y margen para dejar de sudar: un pico suelto no cuenta
+        esfuerzo += (Math.max(j.optInt("cpu"), j.optInt("gpuC") >= 85 ? 100 : 0) - esfuerzo) * 0.18f;
+        suda = esfuerzo > (suda ? 60 : 82);
+        Pip.mudo = j.optInt("llamada") == 1;
+        cara.pc(suda, j.optInt("juego") == 1, Pip.mudo);
+    }
+
+    private float esfuerzo;
+    private boolean suda;
+
+    private void sinPc() {
+        esfuerzo = 0;
+        suda = Pip.mudo = false;
+        cara.pc(false, false, false);
+    }
+
+    // ---------- buen día ----------
+
+    private int saludando; // 1 se está despertando, 2 muestra el día
+    private boolean atento;
+    private float quieto;
+    private final android.hardware.SensorEventListener mano = new android.hardware.SensorEventListener() {
+        @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+            float f = e.values[0] + e.values[1] * 2 + e.values[2] * 3; // cambia si se inclina o se levanta
+            if (quieto != 0 && Math.abs(f - quieto) > 5) buenDia();
+            quieto = quieto == 0 ? f : quieto + (f - quieto) * 0.2f;
+        }
+        @Override public void onAccuracyChanged(android.hardware.Sensor s, int n) { }
+    };
+
+    private static String hoy() { return java.time.LocalDate.now().toString(); }
+
+    private boolean faltaSaludar() {
+        int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        return h >= 6 && h < 12 && saludando == 0 && bienvenida == null && !hoy().equals(pref.getString("buenDia", ""));
+    }
+
+    /** A la mañana, hasta saludar, se fija si alguien agarra el celular. El resto del día el sensor queda apagado. */
+    private void madrugar() {
+        boolean si = abierta && faltaSaludar();
+        if (si == atento) return;
+        atento = si;
+        quieto = 0;
+        android.hardware.SensorManager s = getSystemService(android.hardware.SensorManager.class);
+        android.hardware.Sensor a = s.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+        if (si && a != null) s.registerListener(mano, a, android.hardware.SensorManager.SENSOR_DELAY_NORMAL); else s.unregisterListener(mano);
+    }
+
+    /** La primera vez del día el robot se despierta y cuenta el clima y la agenda. Solo si está a la vista: no saca a nadie de otro apartado. */
+    private void buenDia() {
+        int e = cara.estado();
+        if (!abierta || !faltaSaludar() || paginas.pagina() != CARA || ocupado() || e == Cara.ESCUCHA || e == Cara.PIENSA || e == Cara.HABLA) return;
+        saludando = 1;
+        tocado();
+        estadoCara();
+        hilo.postDelayed(() -> cara.gesto(Cara.BOSTEZO), 500);
+        hilo.postDelayed(() -> {
+            saludando = 2;
+            pref.edit().putString("buenDia", hoy()).apply();
+            madrugar();
+            cara.gesto(Cara.SALUDO);
+            subtitulo(clima.resumen());
+            hilo.removeCallbacks(borraAviso);
+        }, 3700);
+        hilo.postDelayed(() -> { saludando = 0; borraAviso.run(); }, 17000);
     }
 
     /** Los números siguen el orden en que se deslizan los apartados: 1 es el robot. */
     private boolean atajo(int n) {
+        if (n == 0) { bloquear(bloqueo == null); return true; }
+        if (bloqueo != null) { bloqueo.ayudar(); return false; }
         int cual = paginas.enLugar(n);
         if (cual < 0 || bienvenida != null || !hojas.isEmpty()) return false;
         ir(cual);
         return true;
+    }
+
+    // ---------- pantalla bloqueada ----------
+
+    private Bloqueo bloqueo;
+
+    /** Ctrl + Enter + 0: tapa todo con la hora y el clima. Lo que estaba abierto queda como estaba. */
+    private void bloquear(boolean si) {
+        if (si == (bloqueo != null) || bienvenida != null) return;
+        if (!si) {
+            raiz.removeView(bloqueo);
+            bloqueo = null;
+            paginas.setVisibility(View.VISIBLE);
+            cambio(paginas.pagina());
+            return;
+        }
+        cerrarAvisos();
+        apagarLampara();
+        for (Hoja h : new ArrayList<>(hojas)) h.cerrar(null);
+        charla.callar();
+        cortarVoz();
+        sinTeclado();
+        cara.mostrar(false);
+        musica.mostrar(false);
+        paginas.setVisibility(View.INVISIBLE);
+        bloqueo = new Bloqueo(this, clima, () -> bloquear(false));
+        raiz.addView(bloqueo, raiz.indexOfChild(aviso), new FrameLayout.LayoutParams(-1, -1));
     }
 
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
@@ -457,7 +564,7 @@ public class Principal extends Activity implements Central.Vista {
         }
         int n = e.getKeyCode() - android.view.KeyEvent.KEYCODE_0;
         if (n < 0 || n > 9) n = e.getKeyCode() - android.view.KeyEvent.KEYCODE_NUMPAD_0;
-        if (e.isCtrlPressed() && n >= 1 && n <= 9) {
+        if (e.isCtrlPressed() && n >= 0 && n <= 9) {
             if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) { tocado(); if (atajo(n) && paginas.pagina() == CALEX) charla.enfocar(); }
             return true;
         }
@@ -472,6 +579,14 @@ public class Principal extends Activity implements Central.Vista {
 
     private void oyo(int que) {
         tocado();
+        String orden = Ordenes.paraPc(que);
+        if (orden != null) {
+            boolean hay = central.conPc();
+            if (hay) central.aPc("c " + orden); else avisar("La PC no está conectada");
+            if (paginas.pagina() == CARA && bloqueo == null) cara.gesto(hay ? Cara.SI : Cara.NO);
+            return;
+        }
+        if (bloqueo != null) return;
         if (que == Ordenes.LLAMADO) {
             Estilo.golpe(raiz);
             ir(CALEX);
@@ -791,7 +906,8 @@ public class Principal extends Activity implements Central.Vista {
     @SuppressWarnings("MissingPermission") private static String nombre(android.bluetooth.BluetoothDevice d) { return d.getName() == null ? "Celular sin nombre" : d.getName(); }
 
     @Override public void onBackPressed() {
-        if (panel != null) cerrarAvisos();
+        if (bloqueo != null) bloqueo.ayudar();
+        else if (panel != null) cerrarAvisos();
         else if (lampara != null) apagarLampara();
         else if (!hojas.isEmpty()) hojas.get(hojas.size() - 1).cerrar(null);
         else if (bienvenida != null) bienvenida.atras();

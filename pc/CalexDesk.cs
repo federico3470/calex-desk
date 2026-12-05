@@ -19,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Calex Desk")]
 [assembly: AssemblyProduct("Calex Desk")]
-[assembly: AssemblyVersion("1.10.0.0")]
+[assembly: AssemblyVersion("1.12.0.0")]
 
 // ---------- Bluetooth ----------
 
@@ -119,7 +119,7 @@ class Medidor
         cuando = DateTime.UtcNow; baja = b; sube = s;
         const double G = 1073741824.0;
         StringBuilder j = new StringBuilder("{\"t\":\"pc\",\"nombre\":" + T(Environment.MachineName) + ",\"cpu\":" + N(Math.Max(0, uso)).Split('.')[0] + ",\"cpuN\":" + T(cpu) + ",\"ram\":" + N((m.total - m.libre) / G) + ",\"ramT\":" + N(m.total / G)
-            + ",\"baja\":" + N(Math.Max(0, kb)) + ",\"sube\":" + N(Math.Max(0, ks)) + ",\"prendida\":" + GetTickCount64() / 60000);
+            + ",\"baja\":" + N(Math.Max(0, kb)) + ",\"sube\":" + N(Math.Max(0, ks)) + ",\"prendida\":" + GetTickCount64() / 60000 + ",\"juego\":" + (Actividad.Juego() ? 1 : 0) + ",\"llamada\":" + (Actividad.Llamada() ? 1 : 0));
         string[] g = (placa ?? "").Split(',');
         int x;
         if (g.Length == 4 && int.TryParse(g[0].Trim(), out x)) j.Append(",\"gpu\":" + x + ",\"gpuC\":" + g[1].Trim() + ",\"vram\":" + N(double.Parse(g[2], CultureInfo.InvariantCulture) / 1024) + ",\"vramT\":" + N(double.Parse(g[3], CultureInfo.InvariantCulture) / 1024));
@@ -354,8 +354,8 @@ class Cursor
         }
         else if (enter)
         {
-            int num = k.vk >= 0x31 && k.vk <= 0x37 ? (int)k.vk - 0x30 : k.vk >= 0x61 && k.vk <= 0x67 ? (int)k.vk - 0x60 : 0;
-            if (num > 0)
+            int num = k.vk >= 0x31 && k.vk <= 0x37 ? (int)k.vk - 0x30 : k.vk >= 0x61 && k.vk <= 0x67 ? (int)k.vk - 0x60 : k.vk == 0x30 || k.vk == 0x60 ? 0 : -1;
+            if (num >= 0)
             {
                 Enlace e = Vivo();
                 if (baja && e != null) e.Decir("{\"t\":\"pagina\",\"n\":" + num + "}");
@@ -440,7 +440,7 @@ class Programa : Application
       <TextBlock DockPanel.Dock='Top' Text='Tus celulares' FontSize='22' FontWeight='SemiBold' Margin='0,0,0,12'/>
       <StackPanel DockPanel.Dock='Bottom'>
         <CheckBox x:Name='cursor' Foreground='White' VerticalContentAlignment='Center'><TextBlock x:Name='cursorTexto' TextWrapping='Wrap' Margin='8,0,0,0'/></CheckBox>
-        <TextBlock Foreground='#B8B2A8' FontSize='13' TextWrapping='Wrap' Margin='0,12,0,0' Text='Ctrl + Enter + número cambia el apartado del celular, en el orden en que los deslizás. El 1 es el robot. Ctrl + AltGr abre las notificaciones y la rueda las pasa.'/>
+        <TextBlock Foreground='#B8B2A8' FontSize='13' TextWrapping='Wrap' Margin='0,12,0,0' Text='Ctrl + Enter + número cambia el apartado del celular, en el orden en que los deslizás. El 1 es el robot y el 0 bloquea la pantalla. Ctrl + AltGr abre las notificaciones y la rueda las pasa.'/>
       </StackPanel>
       <StackPanel>
         <StackPanel x:Name='telefonos'/>
@@ -626,6 +626,11 @@ class Programa : Application
                     if (m == "f 1" || m == "f 0") { cursor.Hay = m == "f 1"; if (!cursor.Hay) { cursor.Panel = false; cursor.Volver(0.5); } }
                     else if (m == "p 1" || m == "p 0") cursor.Panel = m == "p 1";
                     else if (m.StartsWith("o ")) suena.Orden(m.Substring(2));
+                    else if (m.StartsWith("c "))
+                    {
+                        string hecho = Pedidos.Hacer(m.Substring(2));
+                        if (hecho != "") e.Decir("{\"t\":\"hecho\",\"s\":\"" + hecho + "\"}");
+                    }
                     else if (m.StartsWith("u ") && System.Text.RegularExpressions.Regex.IsMatch(m.Substring(2), @"^(spotify:(playlist|album|artist):[A-Za-z0-9]{10,40}|https://music\.youtube\.com/playlist\?list=[A-Za-z0-9_-]{10,80})$"))
                         try { Process.Start(m.Substring(2)); } catch (Exception) { Aca(delegate { Anotar("aviso", "No hay ninguna app para abrir esa playlist.", true); }); }
                     else if (m.StartsWith("s ") && double.TryParse(m.Substring(2), NumberStyles.Float, CultureInfo.InvariantCulture, out x)) cursor.Volver(x);

@@ -55,6 +55,17 @@ final class Clima {
 
     void parar() { hilo.removeCallbacks(vuelta); }
 
+    String icono() { return icono; }
+    String clima() { return clima; }
+
+    /** Lo que hay que saber al empezar el día. */
+    String resumen() {
+        String s = clima.isEmpty() ? "Buen día" : "Buen día · " + clima.replace("  ", " · ");
+        if (!agenda.isEmpty()) return s + "\nEn tu agenda: " + agenda.replace("  ", " ");
+        if (conAgenda()) return s + "\nNo tenés nada en la agenda por ahora";
+        return pref.getString("ciudad", "").isEmpty() ? s + "\nElegí tu ciudad en Ajustes y te cuento el clima" : s;
+    }
+
     void olvidar() { bajado = 0; empezar(); }
 
     private void revisar() {

@@ -24,7 +24,11 @@ final class Pip {
         }
     }
 
+    /** En una llamada no hace ruido. */
+    static boolean mudo;
+
     static void tocar(int gesto) {
+        if (mudo) return;
         int[] m = melodia(gesto);
         int total = 0;
         for (int i = 1; i < m.length; i += 2) total += HZ * m[i] / 1000;

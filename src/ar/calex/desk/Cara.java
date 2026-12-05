@@ -25,6 +25,7 @@ final class Cara extends View implements Choreographer.FrameCallback {
     static final int MIRAR = 0, GUINO = 1, RISA = 2, SORPRESA = 3, BOSTEZO = 4, CURIOSO = 5, MOSCA = 6, AMOR = 7, SILBAR = 8,
         ESTORNUDO = 9, MAREO = 10, ENOJO = 11, TRISTE = 12, FIESTA = 13, NO = 14, SI = 15, SALUDO = 16, DORMITA = 17, SONROJO = 18;
     private static final float[] DURA = { 2.6f, 1.2f, 2.4f, 1.6f, 3.2f, 2.8f, 7f, 2.6f, 4f, 2.6f, 3.2f, 2.6f, 3f, 3.4f, 1.6f, 1.4f, 2.6f, 5f, 4.2f };
+    private static final int[] CALLADOS = { MIRAR, MIRAR, MIRAR, GUINO };
     private static final int[] SOLOS = { MIRAR, MIRAR, MIRAR, MIRAR, GUINO, RISA, BOSTEZO, CURIOSO, MOSCA, SILBAR, ESTORNUDO, SORPRESA, FIESTA, DORMITA };
 
     private static final int OJO = Robot.OJO, ARCO = Robot.ARCO, LINEA = Robot.LINEA, CORAZON = Robot.CORAZON, ESTRELLA = Robot.ESTRELLA, ESPIRAL = Robot.ESPIRAL, APRETADO = Robot.APRETADO;
@@ -148,7 +149,7 @@ final class Cara extends View implements Choreographer.FrameCallback {
             Choreographer.getInstance().postFrameCallback(this);
         } else {
             parar();
-            postDelayed(despertar, Math.max(30, Math.min(cuenta > ya ? 1000 : Long.MAX_VALUE, Math.min(proximoGesto, proximoParpadeo) - ya)));
+            postDelayed(despertar, Math.max(30, Math.min(cuenta > ya ? 1000 : Long.MAX_VALUE, Math.min(suda ? proximaGota : Long.MAX_VALUE, Math.min(proximoGesto, proximoParpadeo)) - ya)));
         }
     }
 
@@ -234,13 +235,19 @@ final class Cara extends View implements Choreographer.FrameCallback {
             boca = B_GATO;
         } else {
             sigue = false;
+            if (llamada) boca = B_LINEA;
+            else if (suda) { boca = B_O; ap = 0.8f; }
             hx.m = baseX;
             hy.m = baseY;
             gx.m = gy.m = 0;
             if (ya >= proximoGesto) {
                 if (proximoGesto == 0) proximoGesto = ya + 1500;
-                else { gesto = SOLOS[azar.nextInt(SOLOS.length)]; t = 0; moscaX = 99; return true; }
+                else { int[] l = llamada ? CALLADOS : SOLOS; gesto = l[azar.nextInt(l.length)]; t = 0; moscaX = 99; return true; }
             }
+        }
+        if (suda && ya >= proximaGota) {
+            proximaGota = ya + 4500;
+            soltar(GOTA, azar.nextBoolean() ? 21 : -21, -7, 0, 8, 1.5f);
         }
         if (ya >= proximoParpadeo) {
             finParpadeo = ya + 95;
@@ -392,7 +399,7 @@ final class Cara extends View implements Choreographer.FrameCallback {
         robot.boca = boca;
         robot.ceja = ceja;
         robot.cachetes = cachetes;
-        robot.auriculares = estado == BAILA;
+        robot.auriculares = estado == BAILA || juega;
         c.save();
         c.translate(ox + hx.x * 3.4f * k, oy + (9 + hy.x * 2.6f) * k);
         c.scale(k, k);
@@ -403,6 +410,20 @@ final class Cara extends View implements Choreographer.FrameCallback {
         for (Cosa o : cosas) cosa(c, o.d, ox + (o.x + (o.d == NOTA ? sen(o.vida * 4) * 1.5f : 0)) * 3.6f * k, oy + o.y * 3.6f * k, k, Math.min(1, o.vida / o.total * 2));
         if (cuenta > 0 || conReloj && reloj) hora(c, w, k);
         if (conReloj) esquina(c, k);
+    }
+
+    private boolean suda, juega, llamada;
+    private long proximaGota;
+
+    /** Lo que pasa en la PC: transpira si está exigida, usa auriculares en un juego y se queda serio y callado en una llamada. */
+    void pc(boolean suda, boolean juega, boolean llamada) {
+        if (this.suda == suda && this.juega == juega && this.llamada == llamada) return;
+        boolean empieza = juega && !this.juega;
+        this.suda = suda;
+        this.juega = juega;
+        this.llamada = llamada;
+        if (empieza && estado == LIBRE) gesto(SI); else arrancar();
+        invalidate();
     }
 
     private Icono icono;

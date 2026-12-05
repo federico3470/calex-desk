@@ -119,6 +119,7 @@ final class Voz {
         if (dicho.isEmpty()) { callado(); return; }
         if (dicho.length() > 3500) dicho = dicho.substring(0, 3500);
         String t = dicho;
+        if (Pip.mudo) { hilo.postDelayed(leido, Math.min(15000, 2000 + t.length() * 55L)); return; } // da tiempo a leerlo
         if (boca != null) { boca.speak(t, TextToSpeech.QUEUE_FLUSH, null, "calex"); return; }
         boca = new TextToSpeech(c, ok -> hilo.post(() -> {
             if (ok != TextToSpeech.SUCCESS || boca == null) { boca = null; callado(); return; }
@@ -133,6 +134,8 @@ final class Voz {
         }));
     }
 
+    private final Runnable leido = this::callado;
+
     private void callado() {
         Runnable r = alCallar;
         alCallar = null;
@@ -141,6 +144,7 @@ final class Voz {
     }
 
     void callar() {
+        hilo.removeCallbacks(leido);
         alCallar = null;
         if (boca != null) boca.stop();
     }
