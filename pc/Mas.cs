@@ -79,18 +79,18 @@ static class Foco
 /// <summary>La batería del celular conectado.</summary>
 static class Bateria
 {
-    public static Action<string> Mostrar = delegate { };
+    public static Action<int, bool> Mostrar = delegate { };
     public static Action<string> Avisar = delegate { };
     static bool avisado;
 
     public static void Llego(int n, bool carga)
     {
-        Mostrar("Celular: " + n + " %" + (carga ? " · cargando" : ""));
+        Mostrar(n, carga);
         if (carga || n > 25) avisado = false;
         else if (n <= 20 && !avisado) { avisado = true; Avisar("Al celular le queda " + n + " % de batería."); }
     }
 
-    public static void Fuera() { Mostrar(""); avisado = false; }
+    public static void Fuera() { Mostrar(-1, false); avisado = false; }
 }
 
 /// <summary>El respaldo semanal del celular: fotos y lo que Calex recuerda. Llega con un prefijo y va a su carpeta.</summary>

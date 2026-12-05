@@ -19,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Calex Desk")]
 [assembly: AssemblyProduct("Calex Desk")]
-[assembly: AssemblyVersion("1.16.0.0")]
+[assembly: AssemblyVersion("1.17.0.0")]
 
 // ---------- Bluetooth ----------
 
@@ -476,10 +476,18 @@ class Programa : Application
         </StackPanel>
       </Border>
       <DockPanel Grid.Row='1' Margin='0,18,0,0'>
-        <DockPanel DockPanel.Dock='Top' Margin='0,0,0,18'>
+        <StackPanel x:Name='bateriaCaja' Orientation='Horizontal' VerticalAlignment='Center' Visibility='Collapsed' DockPanel.Dock='Top' Margin='0,0,0,12' ToolTip='Batería del celular conectado'>
+          <TextBlock Text='&#xE8EA;' FontFamily='Segoe Fluent Icons, Segoe MDL2 Assets' FontSize='16' VerticalAlignment='Center' Margin='0,0,6,0'/>
+          <TextBlock x:Name='bateriaCelu' FontWeight='SemiBold' VerticalAlignment='Center' TextTrimming='CharacterEllipsis' Margin='0,0,10,0'/>
+          <Border Width='30' Height='15' x:Name='bateriaPila' CornerRadius='4' BorderBrush='#8C8780' BorderThickness='1.5' Padding='2' VerticalAlignment='Center'>
+            <Border x:Name='bateriaNivel' CornerRadius='2' HorizontalAlignment='Left' Width='10' Background='#34C759'/>
+          </Border>
+          <Border Width='2.5' Height='6' CornerRadius='0,1.5,1.5,0' Background='#8C8780' VerticalAlignment='Center' Margin='1,0,0,0'/>
+          <TextBlock x:Name='bateria' Margin='8,0,0,0' VerticalAlignment='Center' FontWeight='SemiBold'/>
+        </StackPanel>
+        <DockPanel DockPanel.Dock='Top' Margin='0,0,0,18' LastChildFill='False'>
           <Button x:Name='sonar' DockPanel.Dock='Right' Content='Hacer sonar el celular' Padding='12,6' FontSize='13' Margin='8,0,0,0'/>
           <Button x:Name='foco' DockPanel.Dock='Right' Content='Concentrarme 25 min' Padding='12,6' FontSize='13'/>
-          <TextBlock x:Name='bateria' Foreground='#B8B2A8' VerticalAlignment='Center' TextTrimming='CharacterEllipsis'/>
         </DockPanel>
         <DockPanel DockPanel.Dock='Top' Margin='0,0,0,8'>
           <Button x:Name='carpeta' DockPanel.Dock='Right' Content='Abrir recibidos' Padding='12,6' FontSize='13'/>
@@ -744,7 +752,21 @@ class Programa : Application
         Foco.Decir = delegate(string m) { Enlace e = enlace; if (e != null) try { e.Decir(m); } catch (Exception) { } };
         Foco.Avisar = delegate(string m) { if (icono != null) icono.ShowBalloonTip(5000, "Calex Desk", m, System.Windows.Forms.ToolTipIcon.None); };
         Foco.Cambio = delegate { E<Button>("foco").Content = Foco.Activo ? "Terminar concentración" : "Concentrarme 25 min"; };
-        Bateria.Mostrar = delegate(string m) { E<TextBlock>("bateria").Text = m; if (icono != null) icono.Text = m == "" ? "Calex Desk" : ("Calex Desk · " + m.Replace("Celular: ", "celular ")).Substring(0, Math.Min(63, ("Calex Desk · " + m.Replace("Celular: ", "celular ")).Length)); };
+        Bateria.Mostrar = delegate(int n, bool carga)
+        {
+            E<StackPanel>("bateriaCaja").Visibility = n < 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (icono != null) icono.Text = n < 0 ? "Calex Desk" : "Calex Desk · celular " + n + " %" + (carga ? " cargando" : "");
+            if (n < 0) return;
+            // verde cargando o con más de la mitad, amarillo hasta el 20 %, rojo abajo de eso
+            Color tono = carga || n > 50 ? Color.FromRgb(0x34, 0xC7, 0x59) : n > 20 ? Color.FromRgb(0xFF, 0xCC, 0x00) : Color.FromRgb(0xFF, 0x3B, 0x30);
+            E<Border>("bateriaNivel").Background = new SolidColorBrush(tono);
+            E<Border>("bateriaPila").BorderBrush = new SolidColorBrush(Color.FromArgb(0xC0, tono.R, tono.G, tono.B));
+            E<Border>("bateriaNivel").Width = Math.Max(2, 23 * n / 100.0);
+            Telefono quien = elegido;
+            E<TextBlock>("bateriaCelu").Text = quien == null ? "Celular" : quien.Nombre;
+            E<TextBlock>("bateria").Text = (carga ? "⚡ " : "") + n + " %";
+            E<TextBlock>("bateria").Foreground = new SolidColorBrush(tono);
+        };
         Bateria.Avisar = Foco.Avisar;
         E<Button>("foco").Click += delegate { if (Foco.Activo) Foco.Parar(false); else Foco.Empezar(25); };
         E<Button>("sonar").Click += delegate
