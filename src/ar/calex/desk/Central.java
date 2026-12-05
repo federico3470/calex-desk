@@ -91,7 +91,7 @@ final class Central implements Enlace.Oyente {
 
     /** Lo que llega de la PC se trata igual, salvo su música, que no se mezcla con la del otro celular. */
     private final Enlace.Oyente oyentePc = new Enlace.Oyente() {
-        @Override public void texto(String s) { Central.this.texto(s); }
+        @Override public void texto(String s) { Central.this.recibido(s, true); }
         @Override public void arte(byte[] jpg) {
             Bitmap b = jpg.length == 0 ? null : BitmapFactory.decodeByteArray(jpg, 0, jpg.length);
             hilo.post(() -> { artePc = b; if (dePc != null) { dePc.arte = b; avisar(); } });
@@ -304,6 +304,7 @@ final class Central implements Enlace.Oyente {
         if (viejo == n) return;
         n.empezar();
         hilo.post(() -> mandarMusica(true));
+        mandarMemoria();
         avisarEnlace();
     }
 
@@ -324,6 +325,78 @@ final class Central implements Enlace.Oyente {
         if (e == null) return;
         try { e.texto(new JSONObject().put("t", t).put("s", s).toString()); } catch (JSONException x) { throw new IllegalStateException(x); }
     }
+
+    // ---------- portapapeles compartido ----------
+
+    private volatile String copiado;
+
+    /** Copiaste algo en este celular: va a la PC y al otro celular. */
+    void copiado(String s) {
+        if (s == null || s.isEmpty() || s.length() > 200000 || s.equals(copiado) || !pref.getBoolean("portapapeles", true)) return;
+        copiado = s;
+        decir("copiar", s);
+        aPc(json("copiar", s));
+    }
+
+    /** Llegó lo copiado en otro equipo: queda listo para pegar acá y sigue viaje al equipo que falta. */
+    private void pegar(String s, boolean dePcLlego) {
+        if (s.isEmpty() || s.equals(copiado)) return;
+        copiado = s;
+        try {
+            c.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Calex Desk", s));
+        } catch (RuntimeException e) {
+            return; // demasiado grande para el sistema
+        }
+        if (!pref.getBoolean("portapapeles", true)) return;
+        if (dePcLlego) decir("copiar", s); else aPc(json("copiar", s));
+    }
+
+    // ---------- memoria de Calex ----------
+
+    void mandarMemoria() {
+        Enlace e = enlace;
+        if (e == null) return;
+        try { e.texto(new JSONObject().put("t", "memoria").put("m", Memoria.paraMandar(c)).toString()); } catch (JSONException x) { throw new IllegalStateException(x); }
+    }
+
+    // ---------- control de la PC ----------
+
+    /** Lo que solo manda la PC. Devuelve true si ya se atendió. */
+    private boolean pcDijo(JSONObject j) {
+        switch (j.optString("t")) {
+            case "equipo": // con qué placa de red prenderla cuando esté apagada
+                pref.edit().putString("pcMac", j.optString("mac")).putString("pcBc", j.optString("bc")).putString("pcNombre", j.optString("nombre")).apply();
+                return true;
+            case "responder": {
+                String k = j.optString("k"), error = Oido.responder(k, j.optString("s"));
+                aPc(error == null ? json("respondido", k) : jsonError(k, error));
+                return true;
+            }
+            case "descartar": Oido.descartar(j.optString("k")); return true;
+            default: return false;
+        }
+    }
+
+    static String json(String t, String s) {
+        try { return new JSONObject().put("t", t).put("s", s).toString(); } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+
+    private static String jsonError(String k, String error) {
+        try { return new JSONObject().put("t", "noRespondido").put("k", k).put("s", error).toString(); } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+
+    /** Bloquear, suspender, reiniciar o apagar. */
+    boolean controlar(String orden) {
+        if (!conPc()) return false;
+        aPc(json("control", orden));
+        return true;
+    }
+
+    String pcNombre() { return pref.getString("pcNombre", ""); }
+    boolean sePuedePrender() { return !pref.getString("pcMac", "").isEmpty(); }
+
+    /** Manda el «paquete mágico» por Wi-Fi. La PC tiene que tener Wake on LAN y estar en la misma red. */
+    void prenderPc(Despertador.Listo l) { Despertador.prender(c, pref.getString("pcMac", ""), pref.getString("pcBc", ""), l); }
 
     private void timbrar() {
         android.media.Ringtone r = android.media.RingtoneManager.getRingtone(c, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM));
@@ -359,7 +432,9 @@ final class Central implements Enlace.Oyente {
         }, "tapa").start();
     }
 
-    @Override public void texto(String s) {
+    @Override public void texto(String s) { recibido(s, false); }
+
+    private void recibido(String s, boolean dePcLlego) {
         if (!s.startsWith("{")) {
             ultimoRaton = System.currentTimeMillis();
             BluetoothSocket b = intento;
@@ -374,8 +449,11 @@ final class Central implements Enlace.Oyente {
             if ("pc".equals(j.optString("t")) || "hecho".equals(j.optString("t")) || "pagina".equals(j.optString("t"))) { for (Vista v : vistas) v.dePc(j); return; }
             if ("aviso".equals(j.optString("t"))) { mostrarAviso(j.optString("app"), j.optString("quien"), j.optString("texto")); return; }
             if ("sonar".equals(j.optString("t"))) { timbrar(); return; }
-            if ("copiar".equals(j.optString("t"))) {
-                c.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Calex Desk", j.optString("s")));
+            if ("copiar".equals(j.optString("t"))) { pegar(j.optString("s"), dePcLlego); return; }
+            if (dePcLlego && pcDijo(j)) return;
+            if (!dePcLlego && "memoria".equals(j.optString("t"))) {
+                JSONObject m = j.optJSONObject("m");
+                if (m != null && Memoria.unir(c, m)) for (Vista v : vistas) v.enlace();
                 return;
             }
             boolean esPc = "musicaPc".equals(j.optString("t"));

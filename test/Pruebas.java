@@ -105,6 +105,28 @@ public class Pruebas {
         }
         System.out.println("cursor: cada cuadro avanza entre " + mejor + " y " + peor + " (ideal 5.55)");
         if (peor > 7 || mejor < 4) throw new AssertionError("el cursor tiembla");
+        // memoria de Calex
+        Memoria.Pedido m = Memoria.leer("Calex, acordate que mi cumple es el 5 de mayo.");
+        igual(m.que, Memoria.GUARDAR); igual(m.texto, "Mi cumple es el 5 de mayo");
+        igual(Memoria.leer("Hey Calex acordate de que la clave del wifi es casa123").texto, "La clave del wifi es casa123");
+        igual(Memoria.leer("no te olvides que soy hincha de Boca, por favor").texto, "Soy hincha de Boca");
+        igual(Memoria.leer("anotá que mi perro se llama Toto").texto, "Mi perro se llama Toto");
+        igual(Memoria.leer("recordame en 20 minutos sacar la ropa"), null);
+        igual(Memoria.leer("¿qué hora es?"), null);
+        igual(Memoria.leer("anotá esto"), null);
+        m = Memoria.leer("Calex, olvidate de mi cumple");
+        igual(m.que, Memoria.OLVIDAR); igual(m.texto, "mi cumple");
+        igual(Memoria.leer("olvidate de todo").texto, Memoria.TODO);
+        java.util.List<String> datos = Arrays.asList("Mi cumple es el 5 de mayo", "Soy hincha de Boca", "Mi perro se llama Toto");
+        igual(Memoria.coinciden(datos, "mi cumple"), "[0]");
+        igual(Memoria.coinciden(datos, "lo de Boca"), "[1]");
+        igual(Memoria.coinciden(datos, "cumpleaños"), "[]");
+        igual(Memoria.coinciden(datos, Memoria.TODO), "[0, 1, 2]");
+        // prender la PC
+        byte[] w = Despertador.paquete("00:1A:2b-3c4d5E");
+        igual(w.length, 102); igual(w[5], (byte) 0xFF); igual(w[6], (byte) 0x00); igual(w[11], (byte) 0x5E); igual(w[101], (byte) 0x5E);
+        igual(Arrays.toString(Despertador.difusion(new byte[] { (byte) 192, (byte) 168, 1, 20 }, 24)), "[-64, -88, 1, -1]");
+        igual(Arrays.toString(Despertador.difusion(new byte[] { 10, 0, 5, 9 }, 22)), "[10, 0, 7, -1]");
         System.out.println("pruebas: bien");
         System.exit(0);
     }

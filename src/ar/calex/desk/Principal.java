@@ -52,6 +52,7 @@ public class Principal extends Activity implements Central.Vista {
     private FrameLayout raiz;
     private Paginas paginas;
     private View lampara;
+    private Camara camara;
     private TextView aviso, subtitulo;
     private Bienvenida bienvenida;
     private Resorte subeAviso;
@@ -65,6 +66,7 @@ public class Principal extends Activity implements Central.Vista {
     private String arteTono = "";
     private android.graphics.Bitmap tapaTono;
     private int tonoTapa;
+    private final android.content.ClipboardManager.OnPrimaryClipChangedListener copio = this::mirarCopiado;
 
     int dp(float n) { return Estilo.dp(this, n); }
 
@@ -169,7 +171,26 @@ public class Principal extends Activity implements Central.Vista {
         c.hide(WindowInsets.Type.systemBars());
     }
 
-    @Override public void onWindowFocusChanged(boolean si) { super.onWindowFocusChanged(si); if (si) inmersivo(); }
+    @Override public void onWindowFocusChanged(boolean si) {
+        super.onWindowFocusChanged(si);
+        if (!si) return;
+        inmersivo();
+        mirarCopiado(); // Android solo deja leer lo copiado con la app al frente: lo que copiaste en otra app se manda al volver
+    }
+
+    /** Lo copiado acá va a la PC y al otro celular. Las contraseñas (marcadas como sensibles) no salen del celular. */
+    private void mirarCopiado() {
+        try {
+            android.content.ClipData c = getSystemService(android.content.ClipboardManager.class).getPrimaryClip();
+            if (c == null || c.getItemCount() == 0) return;
+            android.os.PersistableBundle x = c.getDescription().getExtras();
+            if (x != null && x.getBoolean("android.content.extra.IS_SENSITIVE", false)) return;
+            CharSequence t = c.getItemAt(0).getText();
+            if (t != null) central.copiado(t.toString());
+        } catch (RuntimeException e) {
+            // otra app lo está usando o es demasiado grande
+        }
+    }
 
     @Override protected void onResume() {
         super.onResume();
@@ -191,6 +212,7 @@ public class Principal extends Activity implements Central.Vista {
         clima.empezar();
         madrugar();
         hilo.postDelayed(this::buenDia, 900);
+        getSystemService(android.content.ClipboardManager.class).addPrimaryClipChangedListener(copio);
         hilo.postDelayed(charla::preparar, 2500); // así Calex abre al instante
         if (cara.cuenta() > 0) hilo.postDelayed(alarma, Math.max(0, cara.cuenta() - System.currentTimeMillis()));
     }
@@ -204,6 +226,8 @@ public class Principal extends Activity implements Central.Vista {
         central.dejar(this);
         central.frente(false);
         hilo.removeCallbacksAndMessages(null);
+        getSystemService(android.content.ClipboardManager.class).removePrimaryClipChangedListener(copio);
+        cerrarCamara();
         cara.mostrar(false);
         musica.mostrar(false);
         charla.callar();
@@ -255,7 +279,7 @@ public class Principal extends Activity implements Central.Vista {
         if (s > 0) hilo.postDelayed(ocio, s * 1000L);
     }
 
-    private boolean ocupado() { return bloqueo != null || panel != null || bienvenida != null || lampara != null || !hojas.isEmpty() || tecladoAbierto || charla.ocupado() || archivos.ocupado(); }
+    private boolean ocupado() { return bloqueo != null || panel != null || bienvenida != null || lampara != null || camara != null || !hojas.isEmpty() || tecladoAbierto || charla.ocupado() || archivos.ocupado(); }
 
     private void ocioso() {
         if (ocupado()) { programarOcio(); return; }
@@ -640,6 +664,27 @@ public class Principal extends Activity implements Central.Vista {
         brillo(1);
     }
 
+    /** El celular como cámara de la PC, por el Wi-Fi. */
+    void abrirCamara() {
+        if (camara != null) return;
+        pedir(Manifest.permission.CAMERA, () -> {
+            if (camara != null) return;
+            Camara c = new Camara(this);
+            String error = c.empezar();
+            if (error != null) { avisar(error); return; }
+            camara = c;
+            raiz.addView(c, raiz.indexOfChild(aviso), new FrameLayout.LayoutParams(-1, -1));
+            avisar(central.conPc() ? "La imagen ya va a la PC" : "Abrí Calex Desk en la PC, o " + c.direccion() + " en el navegador");
+        });
+    }
+
+    void cerrarCamara() {
+        if (camara == null) return;
+        camara.terminar();
+        raiz.removeView(camara);
+        camara = null;
+    }
+
     private void apagarLampara() {
         if (lampara == null) return;
         raiz.removeView(lampara);
@@ -910,6 +955,7 @@ public class Principal extends Activity implements Central.Vista {
         else if (panel != null) cerrarAvisos();
         else if (lampara != null) apagarLampara();
         else if (!hojas.isEmpty()) hojas.get(hojas.size() - 1).cerrar(null);
+        else if (camara != null) cerrarCamara();
         else if (bienvenida != null) bienvenida.atras();
         else if (paginas.pagina() == ARCHIVOS && archivos.atras()) return;
         else if (paginas.pagina() == CALEX) charla.atras(() -> ir(CARA));
