@@ -115,18 +115,21 @@ final class Camara extends FrameLayout {
         fondo.start();
         hilo = new Handler(fondo.getLooper());
         new Thread(this::atender, "camara-red").start();
-        vista.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-            @Override public void onSurfaceTextureAvailable(SurfaceTexture s, int w, int h) { abrir(); }
-            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture s, int w, int h) { acomodar(); }
-            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { return true; }
-            @Override public void onSurfaceTextureUpdated(SurfaceTexture s) { }
-        });
+        vista.setSurfaceTextureListener(new Superficie());
         if (vista.isAvailable()) abrir();
         p.central.aPc(Central.json("camara", direccion));
         return null;
     }
 
     String direccion() { return direccion; }
+
+    /** Abre la cámara cuando la vista previa ya tiene dónde dibujar. */
+    private final class Superficie implements TextureView.SurfaceTextureListener {
+        @Override public void onSurfaceTextureAvailable(SurfaceTexture s, int w, int h) { abrir(); }
+        @Override public void onSurfaceTextureSizeChanged(SurfaceTexture s, int w, int h) { acomodar(); }
+        @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { return true; }
+        @Override public void onSurfaceTextureUpdated(SurfaceTexture s) { }
+    }
 
     void terminar() {
         if (cerrada) return;

@@ -28,7 +28,7 @@ import org.json.JSONObject;
 @SuppressLint({ "ViewConstructor", "SetJavaScriptEnabled" })
 final class PagCalex extends FrameLayout {
     /** Agrega el archivo elegido y lo que Calex recuerda de vos al próximo mensaje, sin tocar la interfaz. */
-    private static final String ANTES = "(function(){var f=window.fetch;window.fetch=function(u,o){"
+    private static final String ANTES = "(function(){if(window.__calexDesk)return;window.__calexDesk=1;var f=window.fetch;window.fetch=function(u,o){"
         + "if(/(^|\\/)chat$/.test(String(u))&&o&&typeof o.body==='string'){try{var b=JSON.parse(o.body),a=window.__adjunto,m=JSON.parse(window.CalexNative.memoria(b.message||''));"
         + "if(a){window.__adjunto=null;if(a.docs)b.docs=a.docs;if(a.images)b.images=a.images;b.live=false}"
         + "if(m.length)b.docs=(b.docs||[]).concat(m);o=Object.assign({},o,{body:JSON.stringify(b)})}catch(e){}}"
@@ -67,6 +67,7 @@ final class PagCalex extends FrameLayout {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView v, String u) {
                 lista = true;
+                if (webCompleta) v.evaluateJavascript(ANTES, null); // la memoria también viaja desde la página completa
                 int t = tono;
                 tono = -1;
                 if (t != -1) post(() -> tono(t)); // al recargar se pierde: se vuelve a poner
@@ -76,6 +77,7 @@ final class PagCalex extends FrameLayout {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 boolean entrar = u.toString().startsWith(Calex.SITIO) && u.getPath() != null && u.getPath().startsWith("/auth/start/");
+                if (webCompleta && !entrar && u.toString().startsWith(Calex.SITIO)) return false; // la página completa navega adentro
                 if (entrar) u = u.buildUpon().appendQueryParameter("app", "1").build(); // Google no deja iniciar sesión acá adentro
                 if ("https".equals(u.getScheme())) p.abrir(new Intent(Intent.ACTION_VIEW, u));
                 return true;
@@ -97,9 +99,14 @@ final class PagCalex extends FrameLayout {
                 + ANTES + "</script><script>" + o.toString("UTF-8") + "</script></body></html>";
             web.loadDataWithBaseURL(Calex.SITIO + "/companero", html, "text/html", "UTF-8", Calex.SITIO + "/companero");
         } catch (IOException e) {
-            p.avisar("No se pudo preparar Calex");
+            // sin la interfaz de Calex Compañero (no viene en el repositorio): se usa la página de Calex tal cual
+            webCompleta = true;
+            web.loadUrl(Calex.SITIO + "/");
         }
     }
+
+    /** Se está mostrando la página completa de Calex en lugar de la interfaz de Calex Compañero. */
+    private boolean webCompleta;
 
     private void js(String s) {
         preparar();
