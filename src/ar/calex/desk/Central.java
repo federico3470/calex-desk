@@ -203,6 +203,16 @@ final class Central implements Enlace.Oyente {
         return e != null && e.abierto();
     }
 
+    private volatile String luz = "";
+
+    /** El color de la app, para el teclado RGB de la PC. */
+    void luz(int c) {
+        String s = String.format(java.util.Locale.ROOT, "l %06X", c & 0xFFFFFF);
+        if (s.equals(luz)) return;
+        luz = s;
+        aPc(s);
+    }
+
     void aPc(String s) {
         Enlace e = pc;
         if (e != null) e.texto(s);
@@ -283,6 +293,7 @@ final class Central implements Enlace.Oyente {
         n.empezar();
         aPc(alFrente ? "f 1" : "f 0");
         hilo.post(() -> mandarMusicaPc(true));
+        if (!luz.isEmpty()) aPc(luz);
         avisarEnlace();
     }
 

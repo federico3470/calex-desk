@@ -560,6 +560,7 @@ class Programa : Application
         cursor.Volver(0.5);
         medidor.Parar();
         if (icono != null) icono.Dispose();
+        Luces.Devolver();
         Environment.Exit(0);
     }
 
@@ -604,6 +605,10 @@ class Programa : Application
         Opcion("avisos", "Notificaciones del celular", "Aparecen abajo a la derecha y se pueden responder desde acá.", delegate { });
         Opcion("musicaCel", "Música del celular", "Lo que suena en el celular aparece abajo a la izquierda, con sus botones.", delegate { if (!Opciones.Si("musicaCel")) Reproductor.Esconder(); });
         Opcion("portapapeles", "Compartir lo copiado", "Lo que copiás acá se puede pegar en los celulares, y al revés.", delegate { });
+        bool teclado = false;
+        try { using (Teclado t = Teclado.Buscar()) teclado = t != null; } catch (Exception) { }
+        Opcion("luces", "Teclado RGB del color de la música", teclado ? "Toma el mismo color que Calex Desk. Al apagarlo vuelve la luz que tenías." : "No encontré un teclado RGB compatible conectado.", Luces.Revisar);
+        Luces.Revisar();
         Opcion("novedades", "Avisar si hay una versión nueva", "Se fija al abrir la app. Nunca la instala sin preguntarte.", delegate { });
         cursor.Atajos = Opciones.Si("atajos");
         if (Opciones.Si("arranque")) Opciones.Poner("arranque", true); // por si la app cambió de carpeta
@@ -841,6 +846,7 @@ class Programa : Application
                     if (m == "f 1" || m == "f 0") { cursor.Hay = m == "f 1"; if (!cursor.Hay) { cursor.Panel = false; cursor.Volver(0.5); } }
                     else if (m == "p 1" || m == "p 0") cursor.Panel = m == "p 1";
                     else if (m.StartsWith("o ")) suena.Orden(m.Substring(2));
+                    else if (m.StartsWith("l ")) Luces.Color(m.Substring(2));
                     else if (m.StartsWith("c "))
                     {
                         string hecho = Opciones.Si("voz") ? Pedidos.Hacer(m.Substring(2)) : "La PC tiene apagadas las órdenes por voz";
@@ -852,7 +858,7 @@ class Programa : Application
                 };
                 e.Avance = delegate(string n, bool sale, int p) { Aca(delegate { Anotar((sale ? "s" : "r") + n, n + (sale ? " · enviando " : " · recibiendo ") + p + " %", false); }); };
                 e.Fin = delegate(string n, bool sale, string error) { Aca(delegate { Anotar((sale ? "s" : "r") + n, n + " · " + (error ?? (sale ? "enviado" : "recibido")), error != null); }); };
-                e.Cerrado = delegate { cursor.Hay = cursor.Panel = false; cursor.Volver(0.5); Aca(delegate { Visor.Poner(""); Reproductor.Esconder(); }); fin.Set(); };
+                e.Cerrado = delegate { Luces.Color(""); cursor.Hay = cursor.Panel = false; cursor.Volver(0.5); Aca(delegate { Visor.Poner(""); Reproductor.Esconder(); }); fin.Set(); };
                 enlace = e;
                 e.Empezar();
                 try { e.Decir(Extras.Equipo()); } catch (Exception) { } // para que el celular sepa cómo prenderla

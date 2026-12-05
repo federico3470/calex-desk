@@ -366,6 +366,7 @@ public class Principal extends Activity implements Central.Vista {
         }
         Estilo.tenir(raiz, tono);
         charla.tono(pref.getBoolean("calexTono", true) ? tono : 0); // Calex también toma el color
+        central.luz(tono);
         if (suena != sonaba) {
             sonaba = suena;
             vigilar();

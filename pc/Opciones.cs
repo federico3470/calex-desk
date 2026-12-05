@@ -39,7 +39,7 @@ static class Opciones
     public static bool Si(string clave)
     {
         if (clave == "arranque") using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Arranque)) return k != null && k.GetValue("CalexDesk") != null;
-        return Dato(clave, clave == "fondo" ? "0" : "1") == "1";
+        return Dato(clave, clave == "fondo" || clave == "luces" ? "0" : "1") == "1";
     }
 
     public static void Poner(string clave, bool si)
