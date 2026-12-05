@@ -282,6 +282,7 @@ final class Central implements Enlace.Oyente {
         if (viejo != null) viejo.close();
         n.empezar();
         aPc(alFrente ? "f 1" : "f 0");
+        hilo.post(() -> mandarMusicaPc(true));
         avisarEnlace();
     }
 
@@ -406,7 +407,42 @@ final class Central implements Enlace.Oyente {
         hilo.postDelayed(r::stop, 12000);
     }
 
+    private volatile Bitmap arteMandadoPc;
+
+    /**
+     * La música de este celular también se ve en la PC, si está conectada, con sus botones para manejarla desde ahí.
+     * Sin PC, se ve solo en los celulares, como siempre.
+     */
+    private void mandarMusicaPc(boolean todo) {
+        Enlace e = pc;
+        if (e == null || !pref.getBoolean("musicaEnPc", true)) return;
+        Musica.Tema t = local.tema;
+        try {
+            JSONObject j = new JSONObject().put("t", "musicaCel").put("equipo", Equipo.nombre(c));
+            if (t != null) j.put("titulo", t.titulo).put("artista", t.artista).put("app", t.app).put("suena", t.suena).put("pos", t.ahora()).put("dur", t.dur).put("ritmo", t.ritmo);
+            e.texto(j.toString());
+        } catch (JSONException x) {
+            throw new IllegalStateException(x);
+        }
+        Bitmap a = t == null ? null : t.arte, antes = arteMandadoPc;
+        if (!todo && (a == antes || (a != null && antes != null && a.sameAs(antes)))) return;
+        arteMandadoPc = a;
+        new Thread(() -> {
+            byte[] jpg = tapa(a);
+            if (arteMandadoPc == a) e.arte(jpg);
+        }, "tapa-pc").start();
+    }
+
+    private static byte[] tapa(Bitmap a) {
+        if (a == null) return new byte[0];
+        float k = Math.min(1, 640f / Math.max(a.getWidth(), a.getHeight()));
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        Bitmap.createScaledBitmap(a, Math.max(1, Math.round(a.getWidth() * k)), Math.max(1, Math.round(a.getHeight() * k)), true).compress(Bitmap.CompressFormat.JPEG, 84, o);
+        return o.toByteArray();
+    }
+
     private void mandarMusica(boolean todo) {
+        mandarMusicaPc(todo);
         Enlace e = enlace;
         if (e == null) return;
         Musica.Tema t = local.tema;
@@ -421,13 +457,7 @@ final class Central implements Enlace.Oyente {
         if (!todo && (a == antes || (a != null && antes != null && a.sameAs(antes)))) return;
         arteMandado = a;
         new Thread(() -> {
-            byte[] jpg = {};
-            if (a != null) {
-                float k = Math.min(1, 640f / Math.max(a.getWidth(), a.getHeight()));
-                ByteArrayOutputStream o = new ByteArrayOutputStream();
-                Bitmap.createScaledBitmap(a, Math.max(1, Math.round(a.getWidth() * k)), Math.max(1, Math.round(a.getHeight() * k)), true).compress(Bitmap.CompressFormat.JPEG, 84, o);
-                jpg = o.toByteArray();
-            }
+            byte[] jpg = tapa(a);
             if (arteMandado == a) e.arte(jpg);
         }, "tapa").start();
     }

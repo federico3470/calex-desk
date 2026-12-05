@@ -58,11 +58,23 @@ static class Extras
             case "noRespondido": Hilo.BeginInvoke(new Action(delegate { Cartel.Error(S(d, "k"), S(d, "s")); })); return true;
             case "copiar": Hilo.BeginInvoke(new Action(delegate { Portapapeles.Llego(S(d, "s")); })); return true;
             case "camara": Hilo.BeginInvoke(new Action(delegate { Visor.Poner(S(d, "s")); })); return true;
+            case "musicaCel":
+                Hilo.BeginInvoke(new Action(delegate { Reproductor.Poner(S(d, "titulo"), S(d, "artista"), S(d, "app"), S(d, "equipo"), S(d, "suena") == "True", Num(d, "pos"), Num(d, "dur"), Num(d, "ritmo")); }));
+                return true;
         }
         return false;
     }
 
-    public static void Responder(string clave, string texto) { Decir(new Dictionary<string, object> { { "t", "responder" }, { "k", clave }, { "s", texto } }); }
+    static double Num(Dictionary<string, object> d, string k)
+    {
+        object o;
+        try { return d.TryGetValue(k, out o) && o != null ? Convert.ToDouble(o, System.Globalization.CultureInfo.InvariantCulture) : 0; } catch (Exception) { return 0; }
+    }
+
+    /// <summary>Pausar, seguir o pasar de tema en el celular.</summary>
+    public static void Orden(string o) { Decir(new Dictionary<string, object> { { "t", "orden" }, { "o", o }, { "pos", 0 } }); }
+
+        public static void Responder(string clave, string texto) { Decir(new Dictionary<string, object> { { "t", "responder" }, { "k", clave }, { "s", texto } }); }
     public static void Descartar(string clave) { Decir(new Dictionary<string, object> { { "t", "descartar" }, { "k", clave } }); }
     public static void Copiado(string texto) { Decir(new Dictionary<string, object> { { "t", "copiar" }, { "s", texto } }); }
 
@@ -400,4 +412,141 @@ class Visor : Window
         }
         return null;
     }
+}
+
+// ---------- la música del celular, en la PC ----------
+
+/// <summary>
+/// Reproductor chico abajo a la izquierda con lo que suena en el celular: tapa, canción y botones.
+/// Aparece cuando suena algo y se va solo un rato después de pausar. Se arrastra a donde quieras.
+/// </summary>
+class Reproductor : Window
+{
+    static Reproductor uno;
+    readonly Image tapa = new Image { Width = 72, Height = 72, Stretch = Stretch.UniformToFill };
+    readonly TextBlock titulo = new TextBlock { FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+    readonly TextBlock artista = new TextBlock { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xC8, 0xC2, 0xB8)) };
+    readonly TextBlock origen = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF2, 0xE6, 0xCE)) };
+    readonly ProgressBar avance = new ProgressBar { Height = 4, Minimum = 0, Maximum = 1, Margin = new Thickness(0, 8, 0, 0), BorderThickness = new Thickness(0), Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)), Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF2, 0xE6, 0xCE)) };
+    readonly Button play;
+    readonly DispatcherTimer reloj = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) }, chau = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+    bool suena, movida;
+    double pos, dur, ritmo;
+    DateTime desde;
+
+    Reproductor()
+    {
+        Width = 380; SizeToContent = SizeToContent.Height; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
+        Topmost = true; ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Foreground = Brushes.White;
+        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+        Title = "Música del celular";
+        StackPanel texto = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+        texto.Children.Add(origen);
+        texto.Children.Add(titulo);
+        texto.Children.Add(artista);
+        StackPanel botones = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+        botones.Children.Add(Boton("⏮", "Anterior", delegate { Extras.Orden("antes"); }));
+        play = Boton("⏸", "Pausar", delegate { Extras.Orden(suena ? "pausa" : "play"); });
+        botones.Children.Add(play);
+        botones.Children.Add(Boton("⏭", "Siguiente", delegate { Extras.Orden("sigue"); }));
+        texto.Children.Add(botones);
+        Button cerrar = Boton("✕", "Ocultar", delegate { Hide(); });
+        cerrar.FontSize = 12;
+        cerrar.VerticalAlignment = VerticalAlignment.Top;
+        DockPanel d = new DockPanel();
+        DockPanel.SetDock(cerrar, Dock.Right);
+        d.Children.Add(cerrar);
+        Border marco = new Border { CornerRadius = new CornerRadius(14), ClipToBounds = true, Child = tapa, Width = 72, Height = 72, Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2A, 0x28, 0x26)) };
+        marco.Clip = new RectangleGeometry(new Rect(0, 0, 72, 72), 14, 14);
+        DockPanel.SetDock(marco, Dock.Left);
+        d.Children.Add(marco);
+        d.Children.Add(texto);
+        StackPanel todo = new StackPanel();
+        todo.Children.Add(d);
+        todo.Children.Add(avance);
+        Content = new Border
+        {
+            CornerRadius = new CornerRadius(22), Padding = new Thickness(14, 12, 10, 14), Child = todo,
+            Background = new LinearGradientBrush(System.Windows.Media.Color.FromArgb(0xF0, 0x2A, 0x28, 0x26), System.Windows.Media.Color.FromArgb(0xF0, 0x16, 0x15, 0x13), 90),
+            BorderThickness = new Thickness(1),
+            BorderBrush = new LinearGradientBrush(System.Windows.Media.Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF), System.Windows.Media.Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), 90),
+        };
+        MouseLeftButtonDown += delegate { try { DragMove(); movida = true; } catch (InvalidOperationException) { } };
+        reloj.Tick += delegate { Avanzar(); };
+        chau.Tick += delegate { chau.Stop(); if (!suena && !IsMouseOver) Hide(); };
+    }
+
+    Button Boton(string t, string nombre, Action a)
+    {
+        Button b = new Button { Content = t, FontSize = 20, Width = 44, Height = 36, Cursor = Cursors.Hand, Foreground = Brushes.White, Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = nombre };
+        System.Windows.Automation.AutomationProperties.SetName(b, nombre);
+        FrameworkElementFactory f = new FrameworkElementFactory(typeof(Border));
+        f.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+        f.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(BackgroundProperty));
+        FrameworkElementFactory c = new FrameworkElementFactory(typeof(ContentPresenter));
+        c.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        c.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        f.AppendChild(c);
+        b.Template = new ControlTemplate(typeof(Button)) { VisualTree = f };
+        b.MouseEnter += delegate { b.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)); };
+        b.MouseLeave += delegate { b.Background = Brushes.Transparent; };
+        b.Click += delegate { a(); };
+        return b;
+    }
+
+    void Avanzar()
+    {
+        double ya = pos + (suena ? (DateTime.UtcNow - desde).TotalMilliseconds * (ritmo <= 0 ? 1 : ritmo) : 0);
+        avance.Value = dur > 0 ? Math.Max(0, Math.Min(1, ya / dur)) : 0;
+    }
+
+    public static void Poner(string titulo, string artista, string app, string equipo, bool suena, double pos, double dur, double ritmo)
+    {
+        if (!Opciones.Si("musicaCel")) { if (uno != null) uno.Hide(); return; }
+        if (uno == null)
+        {
+            uno = new Reproductor();
+            Enlace.TapaCelular = delegate(byte[] b) { uno.Dispatcher.BeginInvoke(new Action(delegate { uno.PonerTapa(b); })); };
+        }
+        Reproductor r = uno;
+        if (titulo == "") { r.suena = false; r.chau.Start(); return; }
+        r.titulo.Text = titulo;
+        r.artista.Text = artista;
+        r.origen.Text = ((app == "" ? "" : app + " · ") + (equipo == "" ? "celular" : equipo)).ToUpperInvariant();
+        r.suena = suena;
+        r.pos = pos; r.dur = dur; r.ritmo = ritmo; r.desde = DateTime.UtcNow;
+        r.play.Content = suena ? "⏸" : "▶";
+        r.play.ToolTip = suena ? "Pausar" : "Reproducir";
+        r.Avanzar();
+        if (suena)
+        {
+            r.chau.Stop();
+            r.reloj.Start();
+            if (!r.IsVisible)
+            {
+                r.Show();
+                if (!r.movida) { Rect w = SystemParameters.WorkArea; r.UpdateLayout(); r.Left = w.Left + 14; r.Top = w.Bottom - (r.ActualHeight > 0 ? r.ActualHeight : 120) - 14; }
+            }
+        }
+        else { r.reloj.Stop(); r.chau.Start(); }
+    }
+
+    void PonerTapa(byte[] b)
+    {
+        if (b.Length == 0) { tapa.Source = null; return; }
+        try
+        {
+            BitmapImage f = new BitmapImage();
+            f.BeginInit();
+            f.CacheOption = BitmapCacheOption.OnLoad;
+            f.StreamSource = new MemoryStream(b);
+            f.EndInit();
+            f.Freeze();
+            tapa.Source = f;
+        }
+        catch (Exception) { tapa.Source = null; } // llegó una imagen rota
+    }
+
+    /// <summary>Sin celular conectado, se esconde.</summary>
+    public static void Esconder() { if (uno != null) { uno.suena = false; uno.reloj.Stop(); uno.Hide(); } }
 }

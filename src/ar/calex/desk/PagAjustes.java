@@ -61,6 +61,7 @@ final class PagAjustes extends FrameLayout {
         grupo(izq, "PC", "Lo copiado viaja entre la PC y los dos celulares. Las contraseñas no salen del celular.");
         llave("Notificaciones en la PC", "avisosPc", true, () -> { if (p.pref.getBoolean("avisosPc", true) && !Musica.permitido(p)) p.pedirMusica(); });
         llave("Compartir lo copiado", "portapapeles", true, null);
+        llave("Mi música en la PC", "musicaEnPc", true, null);
         fila("Control de la PC", p.central.conPc() ? "Conectada" : p.central.sePuedePrender() ? "Prender" : "", p::controlPc);
 
         grupo(izq, "Permisos", null);

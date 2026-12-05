@@ -16,6 +16,7 @@ class Enlace
     volatile bool cerrado;
 
     public Action<string> Texto = delegate { };
+    public static Action<byte[]> TapaCelular = delegate { }; // la tapa de lo que suena en el celular
     public Action<string, bool, int> Avance = delegate { };      // nombre, sale, porciento
     public Action<string, bool, string> Fin = delegate { };      // nombre, sale, error
     public Action Cerrado = delegate { };
@@ -142,6 +143,7 @@ class Enlace
                 switch ((char)c[0])
                 {
                     case 'T': Texto(Encoding.UTF8.GetString(d)); break;
+                    case 'A': TapaCelular(d); break;
                     case 'R': lock (espera) { respuesta = Encoding.UTF8.GetString(d); Monitor.PulseAll(espera); } break;
                     case 'B':
                         Soltar(ref f, parte);

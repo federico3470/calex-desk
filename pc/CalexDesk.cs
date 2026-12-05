@@ -602,6 +602,7 @@ class Programa : Application
         Opcion("voz", "Órdenes por voz", "El celular puede bloquear la PC, cambiar el volumen y sacar capturas.", delegate { });
         Opcion("robot", "El robot reacciona a la PC", "Usa auriculares en los juegos y se queda callado en las llamadas.", delegate { });
         Opcion("avisos", "Notificaciones del celular", "Aparecen abajo a la derecha y se pueden responder desde acá.", delegate { });
+        Opcion("musicaCel", "Música del celular", "Lo que suena en el celular aparece abajo a la izquierda, con sus botones.", delegate { if (!Opciones.Si("musicaCel")) Reproductor.Esconder(); });
         Opcion("portapapeles", "Compartir lo copiado", "Lo que copiás acá se puede pegar en los celulares, y al revés.", delegate { });
         Opcion("novedades", "Avisar si hay una versión nueva", "Se fija al abrir la app. Nunca la instala sin preguntarte.", delegate { });
         cursor.Atajos = Opciones.Si("atajos");
@@ -851,7 +852,7 @@ class Programa : Application
                 };
                 e.Avance = delegate(string n, bool sale, int p) { Aca(delegate { Anotar((sale ? "s" : "r") + n, n + (sale ? " · enviando " : " · recibiendo ") + p + " %", false); }); };
                 e.Fin = delegate(string n, bool sale, string error) { Aca(delegate { Anotar((sale ? "s" : "r") + n, n + " · " + (error ?? (sale ? "enviado" : "recibido")), error != null); }); };
-                e.Cerrado = delegate { cursor.Hay = cursor.Panel = false; cursor.Volver(0.5); Aca(delegate { Visor.Poner(""); }); fin.Set(); };
+                e.Cerrado = delegate { cursor.Hay = cursor.Panel = false; cursor.Volver(0.5); Aca(delegate { Visor.Poner(""); Reproductor.Esconder(); }); fin.Set(); };
                 enlace = e;
                 e.Empezar();
                 try { e.Decir(Extras.Equipo()); } catch (Exception) { } // para que el celular sepa cómo prenderla
