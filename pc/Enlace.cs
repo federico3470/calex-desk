@@ -142,7 +142,7 @@ class Enlace
                 byte[] d = Leer(n);
                 switch ((char)c[0])
                 {
-                    case 'T': Texto(Encoding.UTF8.GetString(d)); break;
+                    case 'T': try { Texto(Encoding.UTF8.GetString(d)); } catch (Exception x) { System.Diagnostics.Debug.WriteLine(x); } break; // un mensaje que falla no corta la conexión
                     case 'A': TapaCelular(d); break;
                     case 'R': lock (espera) { respuesta = Encoding.UTF8.GetString(d); Monitor.PulseAll(espera); } break;
                     case 'B':

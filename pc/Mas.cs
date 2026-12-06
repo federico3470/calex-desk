@@ -113,6 +113,9 @@ static class Respaldo
         string resto = nombre.Substring(Prefijo.Length);
         int i = resto.IndexOf('~');
         string sub = i > 0 ? resto.Substring(0, i) : "otros", archivo = i > 0 ? resto.Substring(i + 1) : resto;
+        if (sub != "fotos" && sub != "memoria") sub = "otros"; // nunca otra carpeta
+        archivo = archivo.Trim().TrimStart('.');
+        if (archivo == "") archivo = "archivo";
         foreach (char c in Path.GetInvalidFileNameChars()) { sub = sub.Replace(c, '_'); archivo = archivo.Replace(c, '_'); }
         string d = Path.Combine(Raiz, "celular", sub);
         Directory.CreateDirectory(d);

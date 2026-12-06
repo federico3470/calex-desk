@@ -518,13 +518,17 @@ class Visor : Window
                         byte[] b = new byte[largo];
                         for (int i = 0, k; i < largo; i += k) if ((k = s.Read(b, i, largo - i)) <= 0) throw new IOException("se cortó");
                         if (pintando) continue; // si la pantalla va atrasada, se saltea un cuadro
-                        pintando = true;
                         BitmapImage f = new BitmapImage();
-                        f.BeginInit();
-                        f.CacheOption = BitmapCacheOption.OnLoad;
-                        f.StreamSource = new MemoryStream(b);
-                        f.EndInit();
-                        f.Freeze();
+                        try
+                        {
+                            f.BeginInit();
+                            f.CacheOption = BitmapCacheOption.OnLoad;
+                            f.StreamSource = new MemoryStream(b);
+                            f.EndInit();
+                            f.Freeze();
+                        }
+                        catch (Exception) { continue; } // un cuadro roto se saltea
+                        pintando = true;
                         Dispatcher.BeginInvoke(new Action(delegate { imagen.Source = f; pintando = false; }));
                     }
                 }

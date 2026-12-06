@@ -25,26 +25,39 @@ public class Oido extends NotificationListenerService {
     private final Map<String, Notification.Action> respuestas = new ConcurrentHashMap<>();
     private final Map<String, Long> respondida = new ConcurrentHashMap<>();
 
-    private static int antesDelFoco = -1;
-
-    /** Modo concentración: solo pasan las llamadas y alarmas importantes. Al terminar vuelve como estaba. */
-    static void silencio(boolean si) {
+    /**
+     * Modo concentración: solo pasan las llamadas y alarmas importantes. Al terminar vuelve como estaba.
+     * Lo de antes queda guardado: si Android cierra la app en el medio, se devuelve al volver.
+     */
+    static void silencio(boolean si, long hasta) {
         Oido o = vivo;
         if (o == null) return;
+        android.content.SharedPreferences p = Ajustes.de(o);
         try {
             if (si) {
-                if (antesDelFoco < 0) antesDelFoco = o.getCurrentInterruptionFilter();
+                int antes = o.getCurrentInterruptionFilter();
+                if (p.getInt("focoAntes", -1) < 0) p.edit().putInt("focoAntes", antes > 0 ? antes : INTERRUPTION_FILTER_ALL).apply();
+                p.edit().putLong("focoHasta", hasta).apply();
                 o.requestInterruptionFilter(INTERRUPTION_FILTER_PRIORITY);
-            } else if (antesDelFoco >= 0) {
-                o.requestInterruptionFilter(antesDelFoco);
-                antesDelFoco = -1;
-            }
+            } else devolver(o);
         } catch (RuntimeException e) {
             // el sistema no lo dejó: el temporizador igual se ve
         }
     }
 
-    @Override public void onListenerConnected() { vivo = this; Central.de(this).despertar(); }
+    private static void devolver(Oido o) {
+        android.content.SharedPreferences p = Ajustes.de(o);
+        int antes = p.getInt("focoAntes", -1);
+        if (antes < 0) return;
+        try { o.requestInterruptionFilter(antes); } catch (RuntimeException e) { /* el sistema no lo dejó */ }
+        p.edit().remove("focoAntes").remove("focoHasta").apply();
+    }
+
+    @Override public void onListenerConnected() {
+        vivo = this;
+        if (Ajustes.de(this).getLong("focoHasta", 0) < System.currentTimeMillis()) devolver(this); // terminó mientras la app estaba cerrada
+        Central.de(this).despertar();
+    }
     @Override public void onListenerDisconnected() { if (vivo == this) vivo = null; }
 
     @Override public void onNotificationPosted(StatusBarNotification s) {

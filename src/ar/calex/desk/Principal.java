@@ -209,6 +209,8 @@ public class Principal extends Activity implements Central.Vista {
         cara.mostrar(bienvenida == null && bloqueo == null && paginas.pagina() == CARA);
         tocado();
         vigilar();
+        focoPintar(); // si la app se reabrió en el medio de una concentración
+        Novedad.obligar(this);
         if (bienvenida == null && pref.getBoolean("hey", true) && !tiene(Manifest.permission.RECORD_AUDIO) && !pref.getBoolean("pidioMic", false)) {
             pref.edit().putBoolean("pidioMic", true).apply();
             pedirMicrofono(this::vigilar);
@@ -959,6 +961,56 @@ public class Principal extends Activity implements Central.Vista {
         if (intentos == 0 || central.companero().isEmpty()) { avisar("El otro celular no está conectado. Abrí Calex Desk en los dos."); return; }
         avisar("Conectando con " + central.nombreCompanero() + "…");
         new Handler(Looper.getMainLooper()).postDelayed(() -> esperarYEnviar(l, intentos - 1), 1500);
+    }
+
+    // ---------- versión vieja ----------
+
+    private FrameLayout bloqueVersion;
+
+    /** Esta versión quedó vieja: una pantalla que tapa todo, sin salida, hasta actualizar. */
+    void bloquearPorVersion(String v) {
+        if (isFinishing()) return;
+        if (bloqueVersion == null) {
+            bloqueVersion = new FrameLayout(this);
+            bloqueVersion.setBackgroundColor(0xFF0D0C0B);
+            bloqueVersion.setClickable(true); // nada de lo de atrás recibe toques
+            bloqueVersion.setFocusable(true);
+            LinearLayout l = new LinearLayout(this);
+            l.setOrientation(LinearLayout.VERTICAL);
+            l.setGravity(android.view.Gravity.CENTER);
+            l.setPadding(dp(32), dp(32), dp(32), dp(32));
+            android.widget.TextView t = new android.widget.TextView(this);
+            t.setText("Hay que actualizar Calex Desk");
+            t.setTextColor(0xFFFFFFFF);
+            t.setTextSize(26);
+            t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            t.setGravity(android.view.Gravity.CENTER);
+            android.widget.TextView d = new android.widget.TextView(this);
+            d.setTag("detalle");
+            d.setTextColor(0xFFB8B2A8);
+            d.setTextSize(16);
+            d.setGravity(android.view.Gravity.CENTER);
+            d.setPadding(0, dp(12), 0, dp(28));
+            android.widget.TextView b = new android.widget.TextView(this);
+            b.setText("Actualizar ahora");
+            b.setTextColor(0xFF141210);
+            b.setTextSize(17);
+            b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            b.setPadding(dp(28), dp(14), dp(28), dp(14));
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(0xFFF2E6CE);
+            g.setCornerRadius(dp(26));
+            b.setBackground(g);
+            b.setOnClickListener(x -> Novedad.instalarObligada(this));
+            l.addView(t);
+            l.addView(d);
+            l.addView(b);
+            bloqueVersion.addView(l, new FrameLayout.LayoutParams(-1, -1));
+            raiz.addView(bloqueVersion, new FrameLayout.LayoutParams(-1, -1));
+        }
+        ((android.widget.TextView) bloqueVersion.findViewWithTag("detalle")).setText("Esta versión (" + Version.NUMERO + ") ya no se puede usar. Instalá la " + v + " para seguir.");
+        bloqueVersion.setVisibility(View.VISIBLE);
+        bloqueVersion.bringToFront();
     }
 
     // ---------- piezas comunes ----------

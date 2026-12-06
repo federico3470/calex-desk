@@ -208,7 +208,7 @@ final class Central implements Enlace.Oyente {
     /** Lo pone la PC: el celular se silencia y muestra el tiempo que queda. Con 0 termina. */
     private void foco(long ms) {
         focoHasta = ms > 0 ? System.currentTimeMillis() + ms : 0;
-        Oido.silencio(ms > 0);
+        Oido.silencio(ms > 0, focoHasta);
         hilo.removeCallbacks(finFoco);
         if (ms > 0) hilo.postDelayed(finFoco, ms);
         for (Vista v : vistas) v.dePc(focoJson());

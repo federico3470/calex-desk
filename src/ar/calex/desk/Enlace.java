@@ -123,7 +123,7 @@ final class Enlace implements Closeable {
             long tope = System.currentTimeMillis() + 60000;
             while (respuesta == null && !cerrado) {
                 long falta = tope - System.currentTimeMillis();
-                if (falta <= 0) throw new IOException("El otro celular no confirmó el archivo");
+                if (falta <= 0) throw new IOException("No se confirmó que llegara el archivo");
                 try { espera.wait(falta); } catch (InterruptedException e) { throw new IOException("Se canceló"); }
             }
             if (respuesta == null) throw new IOException("Se cortó la conexión");
@@ -144,7 +144,9 @@ final class Enlace implements Closeable {
                 byte[] d = new byte[largo];
                 entra.readFully(d);
                 switch (tipo) {
-                    case 'T': oyente.texto(new String(d, StandardCharsets.UTF_8)); break;
+                    case 'T':
+                        try { oyente.texto(new String(d, StandardCharsets.UTF_8)); } catch (RuntimeException e) { android.util.Log.w("CalexDesk", e); } // no corta la conexión
+                        break;
                     case 'A': oyente.arte(d); break;
                     case 'R':
                         synchronized (espera) { respuesta = new String(d, StandardCharsets.UTF_8); espera.notifyAll(); }

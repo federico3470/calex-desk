@@ -19,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Calex Desk")]
 [assembly: AssemblyProduct("Calex Desk")]
-[assembly: AssemblyVersion("1.18.0.0")]
+[assembly: AssemblyVersion("1.19.0.0")]
 
 // ---------- Bluetooth ----------
 
@@ -642,24 +642,36 @@ class Programa : Application
         new Thread(delegate() { while (true) { llamado.WaitOne(); Aca(Mostrar); } }) { IsBackground = true }.Start();
         new Thread(delegate()
         {
-            Thread.Sleep(5000);
+            Thread.Sleep(1500);
             Novedad.Limpiar();
-            if (!Opciones.Si("novedades")) return;
+            // las versiones viejas no se pueden usar: se busca siempre, aunque esté apagado el aviso
             try
             {
                 Version u = Novedad.Ultima();
-                if (u > Novedad.Actual) Aca(delegate
-                {
-                    if (hay != null || !E<Button>("actualizar").IsEnabled) return;
-                    hay = u;
-                    E<Button>("configurar").Content = "Configuración · hay versión nueva";
-                    E<Button>("actualizar").Content = "Instalar la " + u;
-                    E<TextBlock>("version").Text = "Está disponible la " + u + ". Tenés la " + Novedad.Actual + ".";
-                });
+                if (u > Novedad.Actual) Aca(delegate { Obligar(u); });
             }
-            catch (Exception) { } // sin internet: se puede buscar a mano
+            catch (Exception) { } // sin internet no se bloquea: se puede buscar a mano
         }) { IsBackground = true }.Start();
     }
+
+    /// <summary>Hay una versión más nueva: esta ya no se puede usar. Queda solo el botón para instalarla.</summary>
+    void Obligar(Version u)
+    {
+        obligada = true;
+        Enlace e = enlace;
+        if (e != null) e.Cerrar(); // sin conexión con el celular hasta actualizar
+        if (E<Button>("actualizar").IsEnabled) hay = u;
+        E<Grid>("configuracion").Visibility = Visibility.Visible;
+        E<Button>("volver").Visibility = Visibility.Collapsed;
+        E<Button>("configurar").Content = "Hay que actualizar";
+        E<Button>("actualizar").Content = "Instalar la " + u;
+        E<TextBlock>("version").Text = "Esta versión ya no se puede usar. Instalá la " + u + " para seguir (tenés la " + Novedad.Actual + ").";
+        E<TextBlock>("version").Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xB4, 0xA8));
+        Mostrar();
+        E<Button>("actualizar").Focus();
+    }
+
+    volatile bool obligada;
 
     /// <summary>El mismo botón busca y, si hay algo nuevo, instala.</summary>
     void Actualizar()
@@ -900,6 +912,7 @@ class Programa : Application
         while (true)
         {
             Telefono t = elegido;
+            if (obligada) { timbre.WaitOne(5000); continue; } // versión vieja: no se usa hasta actualizar
             if (t == null) { timbre.WaitOne(); continue; }
             Socket s = null;
             try

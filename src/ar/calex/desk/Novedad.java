@@ -51,6 +51,35 @@ public class Novedad extends BroadcastReceiver {
         }).start();
     }
 
+    private static long revisada;
+    /** La versión más nueva, si esta quedó vieja. Mientras no se actualiza, la app no se puede usar. */
+    static volatile String obligada;
+
+    /** Al abrir la app: si hay una versión más nueva, la pide sí o sí. Sin internet no bloquea. */
+    static void obligar(Principal p) {
+        if (obligada != null) { p.runOnUiThread(() -> p.bloquearPorVersion(obligada)); return; }
+        if (System.currentTimeMillis() - revisada < 30 * 60 * 1000L) return;
+        revisada = System.currentTimeMillis();
+        new Thread(() -> {
+            try {
+                String l = Red.destino("https://github.com/" + REPO + "/releases/latest");
+                int i = l.indexOf("/tag/v");
+                String v = i < 0 ? "" : l.substring(i + 6).replaceAll("[^0-9.]", "");
+                if (!v.isEmpty() && mayor(v, Version.NUMERO)) {
+                    obligada = v;
+                    p.runOnUiThread(() -> p.bloquearPorVersion(v));
+                }
+            } catch (IOException | RuntimeException e) {
+                revisada = 0; // se vuelve a fijar la próxima vez que se abra
+            }
+        }).start();
+    }
+
+    static void instalarObligada(Principal p) {
+        String v = obligada;
+        if (v != null) instalar(p, "https://github.com/" + REPO + "/releases/download/v" + v + "/CalexDesk.apk");
+    }
+
     static boolean mayor(String a, String b) {
         String[] x = a.split("\\D+"), y = b.split("\\D+");
         for (int i = 0; i < Math.max(x.length, y.length); i++) {
