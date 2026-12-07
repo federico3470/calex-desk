@@ -24,7 +24,8 @@ final class Robot {
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), l = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int tono, claro, metal, oscuro, vidrio, vidrio2, brillo;
-    private Shader sCasco, sVidrio, sOreja, sOjo, sBola, sBorde, sHalo, sHaloBola, sRubor, sReflejo, sPiso, sCanto;
+    private Shader sCasco, sVidrio, sOreja, sOjo, sBola, sBorde, sHalo, sHaloBola, sRubor, sReflejo, sPiso, sCanto,
+        sLado, sTapa, sAura, sSombraVisor, sCantoAbajo;
 
     Robot() {
         l.setStyle(Paint.Style.STROKE);
@@ -65,6 +66,12 @@ final class Robot {
         sCanto = new LinearGradient(0, -10, 0, 43, new int[] { 0x00FFFFFF, 0xA0FFFFFF }, null, q);
         sPiso = new LinearGradient(0, 24, 0, 48, new int[] { a(c, 0), a(c, 95) }, null, q);
         sBola = new RadialGradient(-2, -2, 9, new int[] { 0xFFFFFFFF, c, m(c, 0xFF000000, 0.45f) }, new float[] { 0, 0.45f, 1 }, q);
+        sLado = new LinearGradient(-78, 0, 78, 0, new int[] { a(oscuro, 130), a(oscuro, 0), a(oscuro, 0), a(oscuro, 130) },
+            new float[] { 0, 0.22f, 0.78f, 1 }, q);
+        sTapa = new LinearGradient(0, -44, 0, -33, new int[] { 0x38FFFFFF, 0x00FFFFFF }, null, q);
+        sAura = new RadialGradient(0, 6, 122, new int[] { a(c, 24), a(c, 8), a(c, 0) }, new float[] { 0, 0.55f, 1 }, q);
+        sSombraVisor = new LinearGradient(0, -31, 0, -12, new int[] { 0x5A000000, 0x00000000 }, null, q);
+        sCantoAbajo = new LinearGradient(0, 30, 0, 39, new int[] { 0x00000000, 0x3CFFFFFF }, null, q);
     }
 
     private void lleno(Shader s, int c) {
@@ -74,6 +81,8 @@ final class Robot {
 
     void dibujar(Canvas c) {
         float g = Math.max(-1, Math.min(1, giro)), b = Math.max(-1, Math.min(1, cabeceo));
+        lleno(sAura, 0xFF000000); // resplandor del color sobre el fondo
+        c.drawCircle(0, 6, 130, p);
         // antena
         float ax = -g * 7 + antena;
         l.setShader(null);
@@ -104,6 +113,15 @@ final class Robot {
         // casco
         lleno(sCasco, 0xFF000000);
         c.drawRoundRect(-78, -44, 78, 50, 40, 40, p);
+        Path casco = new Path();
+        casco.addRoundRect(-78, -44, 78, 50, 40, 40, Path.Direction.CW);
+        c.save();
+        c.clipPath(casco);
+        lleno(sLado, 0xFF000000); // los costados se hunden
+        c.drawRect(-78, -44, 78, 50, p);
+        lleno(sTapa, 0xFF000000); // luz que pega arriba
+        c.drawRect(-78, -44, 78, -33, p);
+        c.restore();
         l.setShader(sBorde);
         l.setStrokeWidth(2);
         l.setColor(0xFF000000);
@@ -124,6 +142,8 @@ final class Robot {
         // visor: se corre más que el casco y da sensación de volumen
         c.save();
         c.translate(g * 8, 1 + b * 4);
+        lleno(null, 0x36000000); // penumbra ancha: el visor está hundido
+        c.drawRoundRect(-70, -39, 70, 47, 33, 33, p);
         lleno(null, 0x70000000);
         c.drawRoundRect(-65, -34, 65, 42, 30, 30, p);
         l.setShader(sCanto);
@@ -153,6 +173,10 @@ final class Robot {
         c.translate(0, 23);
         boca(c);
         c.restore();
+        lleno(sSombraVisor, 0xFF000000); // el borde de arriba del vidrio se oscurece
+        c.drawRect(-62, -31, 62, -10, p);
+        lleno(sCantoAbajo, 0xFF000000); // y abajo entra un reflejo tenue
+        c.drawRect(-62, 30, 62, 39, p);
         Path r = new Path(); // reflejo del vidrio
         r.moveTo(-44 - g * 10, -31);
         r.lineTo(-14 - g * 10, -31);

@@ -17,6 +17,13 @@ En [la última versión](https://github.com/federico3470/calex-desk/releases/lat
 2. En cada celular, entrá a Ajustes y elegí el otro celular y la PC.
 3. Abrí `CalexDesk-PC.exe` y elegí el celular.
 
+## Novedades de la 1.20
+
+- **Texturas**: vidrio más profundo en tarjetas y botones, con grano fino de papel, brillo de borde y sombra interior.
+- **Fondo con degradé**: un resplandor suave arriba que sigue el color de la canción o el que elegiste.
+- **Robot con más volumen**: aura de color, costados hundidos, visor con penumbra y reflejo interno.
+- Todo lo de la 1.14 sigue igual (menú rápido, letras, vidrio líquido, memoria de Calex, PC y portapapeles).
+
 ## Novedades de la 1.14
 
 - **Menú rápido**: deslizá hacia abajo desde arriba (en el robot, la música o la PC). Tiene fichas grandes para Calex, música, letra, cámara, PC, lámpara y concentración.
@@ -31,7 +38,7 @@ En [la última versión](https://github.com/federico3470/calex-desk/releases/lat
 
 ## Compilar
 
-- Celulares: `powershell -File build.ps1 -Version 1.19 -VersionCode 20` (JDK 17 y SDK de Android 34)
+- Celulares: `powershell -File build.ps1 -Version 1.20 -VersionCode 21` (JDK 17 y SDK de Android 34)
 - PC: `powershell -File pc\build.ps1`
 
 El oído del robot usa [Vosk](https://alphacephei.com/vosk) y su modelo en español (Apache 2.0), y [JNA](https://github.com/java-native-access/jna) (Apache 2.0).

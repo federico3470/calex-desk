@@ -169,32 +169,80 @@ final class Estilo {
     /** Para filas: se enciende al tocarla. */
     static Drawable fila(Context c, int normal, int tocada, float radio) { return new Fondo(normal, tocada, dp(c, radio)); }
 
+    /** Grano finísimo en mosaico: le da cuerpo al vidrio sin ensuciar la lectura. */
+    private static Bitmap grano;
+
+    static Bitmap grano() {
+        if (grano == null) {
+            int s = 160, n = s * s;
+            int[] px = new int[n];
+            java.util.Random azar = new java.util.Random(11);
+            for (int i = 0; i < n; i++) {
+                int v = azar.nextInt(1000);
+                if (v < 85) px[i] = 0x16FFFFFF;
+                else if (v < 170) px[i] = 0x14000000;
+            }
+            grano = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+            grano.setPixels(px, 0, s, 0, 0, s, s);
+        }
+        return grano;
+    }
+
     static final class Fondo extends Drawable {
-        private final Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG), borde = new Paint(Paint.ANTI_ALIAS_FLAG), luz = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG), borde = new Paint(Paint.ANTI_ALIAS_FLAG),
+            luz = new Paint(Paint.ANTI_ALIAS_FLAG), sombra = new Paint(Paint.ANTI_ALIAS_FLAG), trama = new Paint();
         private final int normal, tocada;
         private final float d = android.content.res.Resources.getSystem().getDisplayMetrics().density;
         private final float radio;
         private boolean toca;
         private Path forma = new Path();
+        private int visto = 0x7FFFFFFF, vistoAncho, vistoAlto;
 
         Fondo(int normal, int tocada, float radio) {
             this.normal = normal;
             this.tocada = tocada;
             this.radio = radio;
+            trama.setShader(new android.graphics.BitmapShader(grano(), android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT));
         }
 
         @Override protected void onBoundsChange(Rect r) {
             forma = esquina(r.width(), r.height(), radio);
             forma.offset(r.left, r.top);
             if (r.height() <= 0) return;
-            // el brillo de arriba y el reflejo del borde, como una gota de vidrio
-            luz.setShader(new android.graphics.LinearGradient(0, r.top, 0, r.top + Math.min(r.height(), 140 * d),
-                0x24FFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP));
+            android.graphics.Shader.TileMode q = android.graphics.Shader.TileMode.CLAMP;
+            // el brillo de arriba, el reflejo del borde y la sombra de abajo no dependen del tinte: se arman una vez
             borde.setStyle(Paint.Style.STROKE);
             borde.setStrokeWidth(Math.max(1, d));
             borde.setShader(new android.graphics.LinearGradient(r.left, r.top, r.right, r.bottom,
-                new int[] { 0x73FFFFFF, 0x14FFFFFF, 0x0AFFFFFF, 0x33FFFFFF }, new float[] { 0, 0.35f, 0.65f, 1 }, android.graphics.Shader.TileMode.CLAMP));
+                new int[] { 0x86FFFFFF, 0x16FFFFFF, 0x0AFFFFFF, 0x46FFFFFF }, new float[] { 0, 0.35f, 0.65f, 1 }, q));
+            luz.setShader(new android.graphics.LinearGradient(0, r.top, 0, r.top + Math.min(r.height(), 140 * d),
+                0x2EFFFFFF, 0x00FFFFFF, q));
+            sombra.setShader(new android.graphics.LinearGradient(0, r.top + r.height() * 0.55f, 0, r.bottom,
+                0x00000000, 0x2C000000, q));
         }
+
+        /** Solo el relleno depende del tinte; se rearma cuando el color cambia (la animación lo cambia cada cuadro). */
+        private void preparar(int k, int base, Rect r) {
+            if (base == visto && r.width() == vistoAncho && r.height() == vistoAlto) return;
+            visto = base;
+            vistoAncho = r.width();
+            vistoAlto = r.height();
+            int l = r.left, t = r.top, an = r.width(), al = r.height();
+            android.graphics.Shader.TileMode q = android.graphics.Shader.TileMode.CLAMP;
+            if (k == FONDO) {
+                // un resplandor suave arriba, como si la luz saliera del robot
+                int a = color(ACENTO);
+                pincel.setShader(new android.graphics.RadialGradient(l + an * 0.5f, t + al * 0.12f, (an + al) * 0.6f,
+                    new int[] { mezcla(0xFF000000, a, 0.18f), mezcla(0xFF000000, a, 0.055f), 0xFF000000 },
+                    new float[] { 0, 0.5f, 1 }, q));
+            } else if (k == ACENTO) {
+                pincel.setShader(new android.graphics.LinearGradient(l, t, l, r.bottom,
+                    mezcla(base, 0xFFFFFFFF, 0.13f), mezcla(base, 0xFF000000, 0.06f), q));
+            } else {
+                pincel.setShader(null);
+            }
+        }
+
         @Override public boolean isStateful() { return normal != tocada; }
         @Override protected boolean onStateChange(int[] s) {
             boolean t = false;
@@ -207,16 +255,32 @@ final class Estilo {
         @Override public void draw(Canvas c) {
             int k = toca ? tocada : normal;
             if (k == NADA) return;
-            boolean cristal = vidrio && (k == TARJETA || k == TARJETA2 || k == TARJETA3);
+            Rect r = getBounds();
+            if (r.width() <= 0 || r.height() <= 0) return;
             int base = color(k);
+            preparar(k, base, r);
+            if (k == FONDO) {
+                c.drawRect(r, pincel);
+                if (vidrio) c.drawRect(r, trama);
+                return;
+            }
+            boolean cristal = vidrio && (k == TARJETA || k == TARJETA2 || k == TARJETA3);
             pincel.setColor(cristal ? (base & 0xFFFFFF) | (k == TARJETA ? 0xA6000000 : 0xB8000000) : base);
             c.drawPath(forma, pincel);
-            if (!cristal) return;
-            c.drawPath(forma, luz);
-            c.save();
-            c.clipPath(forma);
-            c.drawPath(forma, borde);
-            c.restore();
+            if (cristal) {
+                c.save();
+                c.clipPath(forma);
+                c.drawPath(forma, luz);
+                c.drawPath(forma, sombra);
+                c.drawPath(forma, trama);
+                c.drawPath(forma, borde);
+                c.restore();
+            } else if (k == ACENTO) {
+                c.save();
+                c.clipPath(forma);
+                c.drawPath(forma, luz);
+                c.restore();
+            }
         }
         @Override public void getOutline(Outline o) { o.setRoundRect(getBounds(), Math.min(radio, getBounds().height() / 2f)); }
         @Override public void setAlpha(int a) { }
