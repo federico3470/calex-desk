@@ -69,7 +69,7 @@ final class Robot {
         sLado = new LinearGradient(-78, 0, 78, 0, new int[] { a(oscuro, 130), a(oscuro, 0), a(oscuro, 0), a(oscuro, 130) },
             new float[] { 0, 0.22f, 0.78f, 1 }, q);
         sTapa = new LinearGradient(0, -44, 0, -33, new int[] { 0x38FFFFFF, 0x00FFFFFF }, null, q);
-        sAura = new RadialGradient(0, 6, 122, new int[] { a(c, 24), a(c, 8), a(c, 0) }, new float[] { 0, 0.55f, 1 }, q);
+        sAura = new RadialGradient(0, 6, 132, new int[] { a(c, 42), a(c, 14), a(c, 0) }, new float[] { 0, 0.55f, 1 }, q);
         sSombraVisor = new LinearGradient(0, -31, 0, -12, new int[] { 0x5A000000, 0x00000000 }, null, q);
         sCantoAbajo = new LinearGradient(0, 30, 0, 39, new int[] { 0x00000000, 0x3CFFFFFF }, null, q);
     }

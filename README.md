@@ -17,6 +17,12 @@ En [la última versión](https://github.com/federico3470/calex-desk/releases/lat
 2. En cada celular, entrá a Ajustes y elegí el otro celular y la PC.
 3. Abrí `CalexDesk-PC.exe` y elegí el celular.
 
+## Novedades de la 1.22
+
+- **Texturas limpias**: vidrio más translúcido con brillo fuerte en el borde, luz diagonal y sombra interior. Sin grano: se ve nítido, no sucio.
+- **Fondo con más color**: el resplandor que sigue la canción o tu color elegido ahora se nota de verdad, con la parte de abajo más oscura para dar profundidad.
+- **Robot con aura más grande**, que ilumina el fondo.
+
 ## Novedades de la 1.20
 
 - **Texturas**: vidrio más profundo en tarjetas y botones, con grano fino de papel, brillo de borde y sombra interior.
@@ -38,7 +44,7 @@ En [la última versión](https://github.com/federico3470/calex-desk/releases/lat
 
 ## Compilar
 
-- Celulares: `powershell -File build.ps1 -Version 1.20 -VersionCode 21` (JDK 17 y SDK de Android 34)
+- Celulares: `powershell -File build.ps1 -Version 1.22 -VersionCode 23` (JDK 17 y SDK de Android 34)
 - PC: `powershell -File pc\build.ps1`
 
 El oído del robot usa [Vosk](https://alphacephei.com/vosk) y su modelo en español (Apache 2.0), y [JNA](https://github.com/java-native-access/jna) (Apache 2.0).
