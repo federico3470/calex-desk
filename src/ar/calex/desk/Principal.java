@@ -47,7 +47,9 @@ public class Principal extends Activity implements Central.Vista {
     private PagPc pc;
     Clima clima;
     Listas listas;
+    private Puntero puntero;
     private PanelAvisos panel;
+    private long rueda;
     private FrameLayout raiz;
     private Paginas paginas;
     private View lampara;
@@ -138,6 +140,8 @@ public class Principal extends Activity implements Central.Vista {
         FrameLayout.LayoutParams lpun = new FrameLayout.LayoutParams(-2, dp(30), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         lpun.bottomMargin = dp(6);
         raiz.addView(puntos, lpun);
+        puntero = new Puntero(this);
+        raiz.addView(puntero, new FrameLayout.LayoutParams(dp(24), dp(32)));
         setContentView(raiz);
 
         raiz.setOnApplyWindowInsetsListener((v, i) -> {
@@ -252,6 +256,8 @@ public class Principal extends Activity implements Central.Vista {
         cortarVoz();
         apagarLampara();
         cerrarAvisos();
+        puntero.salir();
+        tecladoDeLaPc();
         brillo(-1);
         super.onPause();
     }
@@ -452,7 +458,8 @@ public class Principal extends Activity implements Central.Vista {
     @Override public void enlace() {
         boolean hay = central.conPc();
         if (hay && !paginas.esta(PC)) { paginas.aparecer(PC, 1); avisar("PC conectada. Su monitoreo está al lado del robot."); }
-        else if (!hay) { paginas.desaparecer(PC); sinPc(); }
+        else if (!hay) { paginas.desaparecer(PC); puntero.salir(); sinPc(); }
+        tecladoDeLaPc();
         ajustes.refrescar();
         charla.sesion();
         if (bienvenida != null) bienvenida.volver();
@@ -518,6 +525,21 @@ public class Principal extends Activity implements Central.Vista {
         if (e != Cara.ESCUCHA && e != Cara.PIENSA && e != Cara.HABLA) subtitulo("");
     };
 
+    @Override public void raton(String s) {
+        if (s.equals("n")) { alternarAvisos(); return; }
+        if (s.startsWith("w ") && girar(s.startsWith("w -") ? 1 : -1)) return;
+        if (s.startsWith("k")) escribir(s.substring(1));
+        else if (s.startsWith("t ")) tecla(s.substring(2).split(" "));
+        else puntero.orden(s);
+        tecladoDeLaPc();
+    }
+
+    /** Con el cursor de la PC acá, el teclado también es el de la PC: el de la pantalla taparía todo. */
+    private void tecladoDeLaPc() {
+        boolean con = puntero.getVisibility() == View.VISIBLE, estaba = (getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM) != 0;
+        if (con != estaba) getWindow().setFlags(con ? WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM : 0, WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+    }
+
     // ---------- panel de notificaciones ----------
 
     private final Runnable cierraAvisos = this::cerrarAvisos;
@@ -529,6 +551,7 @@ public class Principal extends Activity implements Central.Vista {
         if (bienvenida != null) return;
         panel = new PanelAvisos(this);
         raiz.addView(panel, raiz.indexOfChild(aviso), new FrameLayout.LayoutParams(-1, -1));
+        central.aPc("p 1"); // mientras está abierto, la rueda del mouse es para pasar notificaciones
         usandoAvisos();
         navegacion();
     }
@@ -543,7 +566,50 @@ public class Principal extends Activity implements Central.Vista {
         hilo.removeCallbacks(cierraAvisos);
         raiz.removeView(panel);
         panel = null;
+        central.aPc("p 0");
         navegacion();
+    }
+
+    /** Rueda del mouse: pasa notificaciones; en el robot y en música, que no tienen nada que bajar, pasa de apartado. */
+    private boolean girar(int d) {
+        if (bloqueo != null) return true;
+        if (panel != null) { panel.mover(d); return true; }
+        if (!hojas.isEmpty() || bienvenida != null || (paginas.pagina() != CARA && paginas.pagina() != MUSICA)) return false;
+        long ya = System.currentTimeMillis();
+        if (ya - rueda > 380) { rueda = ya; tocado(); paginas.correr(d); }
+        return true;
+    }
+
+    /** Escribe donde esté el cursor de texto; si no hay ninguno, le escribe a Calex. */
+    private void escribir(String s) {
+        tocado();
+        if (bloqueo != null) { bloqueo.ayudar(); return; }
+        View f = getCurrentFocus();
+        if (!(f instanceof EditText)) {
+            if (bienvenida != null || !hojas.isEmpty()) return;
+            ir(CALEX);
+            charla.escribir(s);
+            return;
+        }
+        EditText e = (EditText) f;
+        int a = Math.max(0, Math.min(e.getSelectionStart(), e.getSelectionEnd())), b = Math.max(a, Math.max(e.getSelectionStart(), e.getSelectionEnd()));
+        e.getText().replace(a, b, s);
+    }
+
+    /** Teclas que no escriben: borrar, flechas, Enter. El segundo dato dice si va con Ctrl. */
+    private void tecla(String[] t) {
+        tocado();
+        if (bloqueo != null) { bloqueo.ayudar(); return; }
+        int k;
+        try { k = Integer.parseInt(t[0]); } catch (NumberFormatException e) { return; }
+        View f = getCurrentFocus();
+        if (k == android.view.KeyEvent.KEYCODE_ENTER && f instanceof EditText) { ((EditText) f).onEditorAction(((EditText) f).getImeOptions() & EditorInfo.IME_MASK_ACTION); return; }
+        if (!(f instanceof EditText) && !charla.tieneFoco()) return;
+        int meta = t.length > 1 && t[1].contains("c") ? android.view.KeyEvent.META_CTRL_ON | android.view.KeyEvent.META_CTRL_LEFT_ON : 0;
+        if (t.length > 1 && t[1].contains("s")) meta |= android.view.KeyEvent.META_SHIFT_ON | android.view.KeyEvent.META_SHIFT_LEFT_ON;
+        if (!(f instanceof EditText)) { charla.tecla(k, meta); return; }
+        long ya = android.os.SystemClock.uptimeMillis();
+        for (int a : new int[] { android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP }) f.dispatchKeyEvent(new android.view.KeyEvent(ya, ya, a, k, 0, meta));
     }
 
     private android.widget.TextView foco;
@@ -673,7 +739,8 @@ public class Principal extends Activity implements Central.Vista {
             paginas.setVisibility(View.VISIBLE);
             cambio(paginas.pagina());
             return;
-        }        cerrarAvisos();
+        }
+        cerrarAvisos();
         apagarLampara();
         for (Hoja h : new ArrayList<>(hojas)) h.cerrar(null);
         charla.callar();
@@ -858,6 +925,9 @@ public class Principal extends Activity implements Central.Vista {
         pantalla(true);
         hilo.postDelayed(lento, 2500);
     }
+
+    /** El cursor de la PC cuenta como alguien usando la app. */
+    void despertarPantalla() { tocado(); }
 
     /** Se cambió una preferencia de pantalla. */
     void reajustar() {

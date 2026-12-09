@@ -92,6 +92,19 @@ public class Pruebas {
         igual(Listas.reconocer("Mirá https://open.spotify.com/intl-es/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc"), "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M");
         igual(Listas.reconocer("https://music.youtube.com/playlist?list=PLabcdefghijk123&si=x"), "https://music.youtube.com/playlist?list=PLabcdefghijk123");
         igual(Listas.reconocer("https://open.spotify.com/track/37i9dQZF1DXcBWIGoYBM5M"), "");
+        // el mouse va parejo, pero los datos llegan en tandas de 40 ms: el cursor igual tiene que avanzar parejo
+        Recorrido c = new Recorrido();
+        c.empezar(0, 0);
+        float antes = 0, peor = 0, mejor = 99;
+        int i = 0;
+        for (double ahora = 0; ahora < 1500; ahora += 11.1) {
+            for (; i < 187 && Math.ceil(i * 8 / 40.0) * 40 + 12 <= ahora; i++) c.punto(5000 + i * 8, ahora, i * 4, 0);
+            c.mostrar(ahora);
+            if (ahora > 400 && ahora < 1450) { peor = Math.max(peor, c.x - antes); mejor = Math.min(mejor, c.x - antes); }
+            antes = c.x;
+        }
+        System.out.println("cursor: cada cuadro avanza entre " + mejor + " y " + peor + " (ideal 5.55)");
+        if (peor > 7 || mejor < 4) throw new AssertionError("el cursor tiembla");
         // memoria de Calex
         Memoria.Pedido m = Memoria.leer("Calex, acordate que mi cumple es el 5 de mayo.");
         igual(m.que, Memoria.GUARDAR); igual(m.texto, "Mi cumple es el 5 de mayo");

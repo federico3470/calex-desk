@@ -17,6 +17,12 @@ En [la última versión](https://github.com/federico3470/calex-desk/releases/lat
 2. En cada celular, entrá a Ajustes y elegí el otro celular y la PC.
 3. Abrí `CalexDesk-PC.exe` y elegí el celular.
 
+## Novedades de la 1.24
+
+- **Vuelve el cursor**: pasar el cursor y el teclado de la PC al celular funciona otra vez (en la 1.23 se había quitado por un malentendido).
+- **Sin el nombre del monitor**: el ajuste ahora dice «tu monitor» en vez del modelo (GA241).
+- Sigue el botón **Menú** y los puntitos para cambiar de apartado.
+
 ## Novedades de la 1.23
 
 - **Navegación más clara**: un botón **Menú** arriba a la izquierda y puntitos abajo para saltar entre el robot, la música, la PC y lo demás. Ya no hace falta adivinar los gestos.
@@ -49,7 +55,7 @@ En [la última versión](https://github.com/federico3470/calex-desk/releases/lat
 
 ## Compilar
 
-- Celulares: `powershell -File build.ps1 -Version 1.23 -VersionCode 24` (JDK 17 y SDK de Android 34)
+- Celulares: `powershell -File build.ps1 -Version 1.24 -VersionCode 25` (JDK 17 y SDK de Android 34)
 - PC: `powershell -File pc\build.ps1`
 
 El oído del robot usa [Vosk](https://alphacephei.com/vosk) y su modelo en español (Apache 2.0), y [JNA](https://github.com/java-native-access/jna) (Apache 2.0).
