@@ -62,9 +62,6 @@ class Enlace
 
     public void Decir(string s) { Encolar('T', s); }
     public void Arte(byte[] b) { try { mensajes.Add(Armar('A', b, b.Length)); } catch (InvalidOperationException) { } }
-    /// <summary>Con el cursor en el celular, los archivos van en pedacitos para no hacerlo esperar.</summary>
-    public volatile bool Cede;
-
     public void Archivo(string ruta)
     {
         try { archivos.Add(ruta); } catch (InvalidOperationException) { Fin(Path.GetFileName(ruta), true, "Se cortó la conexión"); }
@@ -86,12 +83,11 @@ class Enlace
                 int n, antes = -1;
                 try
                 {
-                    while ((n = f.Read(b, 0, Cede ? 900 : b.Length)) > 0)
+                    while ((n = f.Read(b, 0, b.Length)) > 0)
                     {
                         lock (espera) if (!string.IsNullOrEmpty(respuesta)) throw new IOException(respuesta);
                         crc = Crc(crc, b, n);
                         Mandar('D', b, n);
-                        if (Cede) Thread.Sleep(12);
                         hecho += n;
                         int p = (int)Math.Min(99, hecho * 100 / Math.Max(1, f.Length));
                         if (p != antes) { antes = p; Avance(nombre, true, p); }

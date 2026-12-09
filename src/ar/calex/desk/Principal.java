@@ -24,6 +24,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -46,9 +47,7 @@ public class Principal extends Activity implements Central.Vista {
     private PagPc pc;
     Clima clima;
     Listas listas;
-    private Puntero puntero;
     private PanelAvisos panel;
-    private long rueda;
     private FrameLayout raiz;
     private Paginas paginas;
     private View lampara;
@@ -57,6 +56,7 @@ public class Principal extends Activity implements Central.Vista {
     private float bajaX, bajaY;
     private boolean bajando;
     private TextView aviso, subtitulo;
+    private LinearLayout puntos, menu;
     private Bienvenida bienvenida;
     private Resorte subeAviso;
     private Calex.Pedido pedido;
@@ -114,7 +114,7 @@ public class Principal extends Activity implements Central.Vista {
         subtitulo.setEllipsize(android.text.TextUtils.TruncateAt.START);
         subtitulo.setShadowLayer(dp(6), 0, 0, 0xFF000000);
         FrameLayout.LayoutParams ls = new FrameLayout.LayoutParams(dp(620), -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        ls.bottomMargin = dp(16);
+        ls.bottomMargin = dp(40);
         raiz.addView(subtitulo, ls);
         subtitulo.setVisibility(View.GONE);
         aviso = Estilo.texto(this, "", 15, Estilo.TEXTO, 600);
@@ -127,8 +127,17 @@ public class Principal extends Activity implements Central.Vista {
         raiz.addView(aviso, la);
         subeAviso = new Resorte(0.4f, 0.75f, 0.002f, x -> { aviso.setTranslationY((x - 1) * dp(90)); aviso.setVisibility(x > 0.01f ? View.VISIBLE : View.INVISIBLE); });
         subeAviso.poner(0);
-        puntero = new Puntero(this);
-        raiz.addView(puntero, new FrameLayout.LayoutParams(dp(24), dp(32)));
+        menu = navChip();
+        FrameLayout.LayoutParams lm = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        lm.topMargin = dp(14);
+        lm.leftMargin = dp(24);
+        raiz.addView(menu, lm);
+        puntos = new LinearLayout(this);
+        puntos.setOrientation(LinearLayout.HORIZONTAL);
+        puntos.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams lpun = new FrameLayout.LayoutParams(-2, dp(30), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lpun.bottomMargin = dp(6);
+        raiz.addView(puntos, lpun);
         setContentView(raiz);
 
         raiz.setOnApplyWindowInsetsListener((v, i) -> {
@@ -142,6 +151,7 @@ public class Principal extends Activity implements Central.Vista {
             FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) paginas.getLayoutParams();
             if (l.bottomMargin != teclado) { l.bottomMargin = teclado; paginas.setLayoutParams(l); }
             for (Hoja h : hojas) h.setPadding(0, 0, 0, teclado);
+            navegacion();
             return WindowInsets.CONSUMED;
         });
         getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(x -> { if (!tecladoAbierto) inmersivo(); });
@@ -155,6 +165,7 @@ public class Principal extends Activity implements Central.Vista {
         bienvenida = new Bienvenida(this);
         raiz.addView(bienvenida, raiz.indexOfChild(aviso), new FrameLayout.LayoutParams(-1, -1));
         cara.mostrar(false);
+        navegacion();
     }
 
     void finBienvenida() {
@@ -166,6 +177,7 @@ public class Principal extends Activity implements Central.Vista {
         cara.gesto(Cara.FIESTA);
         musica();
         vigilar();
+        navegacion();
     }
 
     private void inmersivo() {
@@ -240,8 +252,6 @@ public class Principal extends Activity implements Central.Vista {
         cortarVoz();
         apagarLampara();
         cerrarAvisos();
-        puntero.salir();
-        tecladoDeLaPc();
         brillo(-1);
         super.onPause();
     }
@@ -260,6 +270,7 @@ public class Principal extends Activity implements Central.Vista {
         if (i == FUNCIONES) funciones.armar();
         if (i == ARCHIVOS) archivos.volver();
         programarOcio();
+        navegacion();
     }
 
     // ---------- qué mostrar cuando nadie toca nada ----------
@@ -304,12 +315,64 @@ public class Principal extends Activity implements Central.Vista {
         raiz.addView(menuRapido, raiz.indexOfChild(aviso), new FrameLayout.LayoutParams(-1, -1));
         menuRapido.mostrar();
         desenfocar();
+        navegacion();
     }
 
     void quitarRapido(Rapido r) {
         raiz.removeView(r);
         if (menuRapido == r) menuRapido = null;
         desenfocar();
+        navegacion();
+    }
+
+    /** «Menú» a la vista: así no hay que adivinar el gesto de deslizar desde arriba. */
+    private LinearLayout navChip() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.HORIZONTAL);
+        c.setGravity(Gravity.CENTER);
+        c.setPadding(dp(14), dp(8), dp(18), dp(8));
+        c.setBackground(Estilo.fondo(this, Estilo.TARJETA2, 30));
+        c.addView(Icono.vista(this, Icono.RAPIDO, Estilo.ACENTO, 18), new LinearLayout.LayoutParams(dp(18), dp(18)));
+        TextView t = Estilo.texto(this, "Menú", 16, Estilo.TEXTO, 600);
+        t.setPadding(dp(8), 0, 0, 0);
+        c.addView(t);
+        c.setContentDescription("Abrir el menú rápido");
+        return Estilo.boton(c, this::abrirMenuRapido);
+    }
+
+    private android.graphics.drawable.Drawable puntoOn, puntoOff;
+
+    /** Puntos abajo: cuántos apartados hay, cuál se está viendo y a cuál se puede saltar tocándolo. */
+    private void navegacion() {
+        if (puntos == null) return;
+        boolean limpio = bienvenida == null && bloqueo == null && menuRapido == null && hojas.isEmpty()
+            && panel == null && camara == null && lampara == null && paginas.getVisibility() == View.VISIBLE;
+        menu.setVisibility(limpio && !tecladoAbierto && paginas.pagina() == CARA ? View.VISIBLE : View.GONE);
+        if (!limpio) { puntos.setVisibility(View.GONE); return; }
+        int n = paginas.cuantos();
+        if (puntos.getChildCount() != n) {
+            puntos.removeAllViews();
+            if (puntoOn == null) { puntoOn = Estilo.fondo(this, Estilo.ACENTO, 30); puntoOff = Estilo.fondo(this, Estilo.TARJETA3, 30); }
+            for (int i = 0; i < n; i++) {
+                FrameLayout caja = new FrameLayout(this);
+                caja.addView(new View(this), new FrameLayout.LayoutParams(dp(7), dp(7), Gravity.CENTER));
+                caja.setContentDescription("Ir al apartado " + (i + 1));
+                int id = paginas.enLugar(i + 1);
+                caja.setOnClickListener(v -> { Estilo.toque(caja); ir(id); });
+                puntos.addView(caja, new LinearLayout.LayoutParams(dp(30), dp(30)));
+            }
+        }
+        int actual = paginas.lugarActual();
+        for (int i = 0; i < n; i++) {
+            FrameLayout caja = (FrameLayout) puntos.getChildAt(i);
+            View bola = caja.getChildAt(0);
+            int t = dp(i == actual ? 11 : 7);
+            FrameLayout.LayoutParams lb = (FrameLayout.LayoutParams) bola.getLayoutParams();
+            if (lb.width != t) { lb.width = lb.height = t; bola.setLayoutParams(lb); }
+            bola.setBackground(i == actual ? puntoOn : puntoOff);
+        }
+        puntos.setVisibility(n > 1 ? View.VISIBLE : View.GONE);
+        puntos.bringToFront();
     }
 
     /** Vidrio líquido: con un menú abierto, lo de atrás se ve borroso a través de él. */
@@ -389,11 +452,11 @@ public class Principal extends Activity implements Central.Vista {
     @Override public void enlace() {
         boolean hay = central.conPc();
         if (hay && !paginas.esta(PC)) { paginas.aparecer(PC, 1); avisar("PC conectada. Su monitoreo está al lado del robot."); }
-        else if (!hay) { paginas.desaparecer(PC); puntero.salir(); sinPc(); }
-        tecladoDeLaPc();
+        else if (!hay) { paginas.desaparecer(PC); sinPc(); }
         ajustes.refrescar();
         charla.sesion();
         if (bienvenida != null) bienvenida.volver();
+        navegacion();
     }
 
     @Override public void archivo(String nombre, boolean sale, int p, String error) {
@@ -455,21 +518,6 @@ public class Principal extends Activity implements Central.Vista {
         if (e != Cara.ESCUCHA && e != Cara.PIENSA && e != Cara.HABLA) subtitulo("");
     };
 
-    @Override public void raton(String s) {
-        if (s.equals("n")) { alternarAvisos(); return; }
-        if (s.startsWith("w ") && girar(s.startsWith("w -") ? 1 : -1)) return;
-        if (s.startsWith("k")) escribir(s.substring(1));
-        else if (s.startsWith("t ")) tecla(s.substring(2).split(" "));
-        else puntero.orden(s);
-        tecladoDeLaPc();
-    }
-
-    /** Con el cursor de la PC acá, el teclado también es el de la PC: el de la pantalla taparía todo. */
-    private void tecladoDeLaPc() {
-        boolean con = puntero.getVisibility() == View.VISIBLE, estaba = (getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM) != 0;
-        if (con != estaba) getWindow().setFlags(con ? WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM : 0, WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
-    }
-
     // ---------- panel de notificaciones ----------
 
     private final Runnable cierraAvisos = this::cerrarAvisos;
@@ -481,8 +529,8 @@ public class Principal extends Activity implements Central.Vista {
         if (bienvenida != null) return;
         panel = new PanelAvisos(this);
         raiz.addView(panel, raiz.indexOfChild(aviso), new FrameLayout.LayoutParams(-1, -1));
-        central.aPc("p 1"); // mientras está abierto, la rueda del mouse es para pasar notificaciones
         usandoAvisos();
+        navegacion();
     }
 
     void usandoAvisos() {
@@ -495,49 +543,7 @@ public class Principal extends Activity implements Central.Vista {
         hilo.removeCallbacks(cierraAvisos);
         raiz.removeView(panel);
         panel = null;
-        central.aPc("p 0");
-    }
-
-    /** Rueda del mouse: pasa notificaciones; en el robot y en música, que no tienen nada que bajar, pasa de apartado. */
-    private boolean girar(int d) {
-        if (bloqueo != null) return true;
-        if (panel != null) { panel.mover(d); return true; }
-        if (!hojas.isEmpty() || bienvenida != null || (paginas.pagina() != CARA && paginas.pagina() != MUSICA)) return false;
-        long ya = System.currentTimeMillis();
-        if (ya - rueda > 380) { rueda = ya; tocado(); paginas.correr(d); }
-        return true;
-    }
-
-    /** Escribe donde esté el cursor de texto; si no hay ninguno, le escribe a Calex. */
-    private void escribir(String s) {
-        tocado();
-        if (bloqueo != null) { bloqueo.ayudar(); return; }
-        View f = getCurrentFocus();
-        if (!(f instanceof EditText)) {
-            if (bienvenida != null || !hojas.isEmpty()) return;
-            ir(CALEX);
-            charla.escribir(s);
-            return;
-        }
-        EditText e = (EditText) f;
-        int a = Math.max(0, Math.min(e.getSelectionStart(), e.getSelectionEnd())), b = Math.max(a, Math.max(e.getSelectionStart(), e.getSelectionEnd()));
-        e.getText().replace(a, b, s);
-    }
-
-    /** Teclas que no escriben: borrar, flechas, Enter. El segundo dato dice si va con Ctrl. */
-    private void tecla(String[] t) {
-        tocado();
-        if (bloqueo != null) { bloqueo.ayudar(); return; }
-        int k;
-        try { k = Integer.parseInt(t[0]); } catch (NumberFormatException e) { return; }
-        View f = getCurrentFocus();
-        if (k == android.view.KeyEvent.KEYCODE_ENTER && f instanceof EditText) { ((EditText) f).onEditorAction(((EditText) f).getImeOptions() & EditorInfo.IME_MASK_ACTION); return; }
-        if (!(f instanceof EditText) && !charla.tieneFoco()) return;
-        int meta = t.length > 1 && t[1].contains("c") ? android.view.KeyEvent.META_CTRL_ON | android.view.KeyEvent.META_CTRL_LEFT_ON : 0;
-        if (t.length > 1 && t[1].contains("s")) meta |= android.view.KeyEvent.META_SHIFT_ON | android.view.KeyEvent.META_SHIFT_LEFT_ON;
-        if (!(f instanceof EditText)) { charla.tecla(k, meta); return; }
-        long ya = android.os.SystemClock.uptimeMillis();
-        for (int a : new int[] { android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP }) f.dispatchKeyEvent(new android.view.KeyEvent(ya, ya, a, k, 0, meta));
+        navegacion();
     }
 
     private android.widget.TextView foco;
@@ -667,8 +673,7 @@ public class Principal extends Activity implements Central.Vista {
             paginas.setVisibility(View.VISIBLE);
             cambio(paginas.pagina());
             return;
-        }
-        cerrarAvisos();
+        }        cerrarAvisos();
         apagarLampara();
         for (Hoja h : new ArrayList<>(hojas)) h.cerrar(null);
         charla.callar();
@@ -679,6 +684,7 @@ public class Principal extends Activity implements Central.Vista {
         paginas.setVisibility(View.INVISIBLE);
         bloqueo = new Bloqueo(this, clima, () -> bloquear(false));
         raiz.addView(bloqueo, raiz.indexOfChild(aviso), new FrameLayout.LayoutParams(-1, -1));
+        navegacion();
     }
 
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
@@ -762,6 +768,7 @@ public class Principal extends Activity implements Central.Vista {
         lampara.setOnClickListener(v -> apagarLampara());
         raiz.addView(lampara, new FrameLayout.LayoutParams(-1, -1));
         brillo(1);
+        navegacion();
     }
 
     /** El celular como cámara de la PC, por el Wi-Fi. */
@@ -775,6 +782,7 @@ public class Principal extends Activity implements Central.Vista {
             camara = c;
             raiz.addView(c, raiz.indexOfChild(aviso), new FrameLayout.LayoutParams(-1, -1));
             avisar(central.conPc() ? "La imagen ya va a la PC" : "Abrí Calex Desk en la PC, o " + c.direccion() + " en el navegador");
+            navegacion();
         });
     }
 
@@ -820,6 +828,7 @@ public class Principal extends Activity implements Central.Vista {
         camara.terminar();
         raiz.removeView(camara);
         camara = null;
+        navegacion();
     }
 
     private void apagarLampara() {
@@ -827,6 +836,7 @@ public class Principal extends Activity implements Central.Vista {
         raiz.removeView(lampara);
         lampara = null;
         brillo(-1);
+        navegacion();
     }
 
     private void cortarVoz() {
@@ -848,9 +858,6 @@ public class Principal extends Activity implements Central.Vista {
         pantalla(true);
         hilo.postDelayed(lento, 2500);
     }
-
-    /** El cursor de la PC cuenta como alguien usando la app. */
-    void despertarPantalla() { tocado(); }
 
     /** Se cambió una preferencia de pantalla. */
     void reajustar() {
@@ -1026,12 +1033,14 @@ public class Principal extends Activity implements Central.Vista {
         hojas.add(h);
         raiz.addView(h, raiz.indexOfChild(aviso), new FrameLayout.LayoutParams(-1, -1));
         desenfocar();
+        navegacion();
     }
 
     void quitar(Hoja h) {
         hojas.remove(h);
         raiz.removeView(h);
         desenfocar();
+        navegacion();
     }
 
     EditText campo(String pista) {

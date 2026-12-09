@@ -44,7 +44,6 @@ final class Central implements Enlace.Oyente {
         void musica();
         void enlace();
         void dePc(JSONObject j);
-        void raton(String orden);
         void aviso(String app, String quien, String texto);
         void archivo(String nombre, boolean sale, int porciento, String error);
     }
@@ -84,7 +83,6 @@ final class Central implements Enlace.Oyente {
     private volatile Bitmap arteMandado;
     private volatile boolean alFrente;
     private volatile int porcentaje = -1;
-    private volatile long ultimoRaton;
     private volatile BluetoothSocket intento;
     private Musica.Tema lejano, dePc;
     private Bitmap arteLejano, artePc;
@@ -378,7 +376,6 @@ final class Central implements Enlace.Oyente {
 
     void frente(boolean si) {
         alFrente = si;
-        aPc(si ? "f 1" : "f 0"); // la PC solo suelta el cursor si hay alguien para recibirlo
         despertar();
     }
 
@@ -421,8 +418,6 @@ final class Central implements Enlace.Oyente {
     /** Con la app abierta, busca al otro celular hasta encontrarlo. */
     private void llamar() {
         while (true) {
-            // buscar ocupa la antena varios segundos: nunca mientras se usa el cursor de la PC
-            if (System.currentTimeMillis() - ultimoRaton < 10000) { dormir(10000); continue; }
             if (!alFrente || conectado() || !encendido() || companero().isEmpty()) { dormir(60000); continue; }
             BluetoothSocket b = null;
             try {
@@ -444,7 +439,6 @@ final class Central implements Enlace.Oyente {
         pc = n;
         if (viejo != null) viejo.close();
         n.empezar();
-        aPc(alFrente ? "f 1" : "f 0");
         hilo.post(() -> mandarMusicaPc(true));
         if (!luz.isEmpty()) aPc(luz);
         if (!bateria.isEmpty()) aPc(bateria);
@@ -632,14 +626,7 @@ final class Central implements Enlace.Oyente {
     @Override public void texto(String s) { recibido(s, false); }
 
     private void recibido(String s, boolean dePcLlego) {
-        if (!s.startsWith("{")) {
-            ultimoRaton = System.currentTimeMillis();
-            BluetoothSocket b = intento;
-            intento = null;
-            if (b != null) new Thread(() -> { try { b.close(); } catch (IOException e) { /* ya estaba cerrado */ } }).start();
-        }
         hilo.post(() -> {
-            if (!s.startsWith("{")) { for (Vista v : vistas) v.raton(s); return; }
             JSONObject j;
             try { j = new JSONObject(s); } catch (JSONException e) { return; }
             if ("orden".equals(j.optString("t"))) { local.orden(j.optString("o"), j.optLong("pos")); return; }

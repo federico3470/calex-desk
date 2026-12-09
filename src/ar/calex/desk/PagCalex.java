@@ -4,8 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
-import android.os.SystemClock;
-import android.view.KeyEvent;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.webkit.CookieManager;
@@ -23,7 +21,7 @@ import org.json.JSONObject;
 
 /**
  * Calex, con la interfaz de Calex Compañero. companion.js se copia de ese proyecto al compilar y se usa sin cambios:
- * todo lo que Calex Desk le suma (cuenta, voz, teclado de la PC, archivos) se conecta desde acá.
+ * todo lo que Calex Desk le suma (cuenta, voz, archivos) se conecta desde acá.
  */
 @SuppressLint({ "ViewConstructor", "SetJavaScriptEnabled" })
 final class PagCalex extends FrameLayout {
@@ -196,21 +194,6 @@ final class PagCalex extends FrameLayout {
         preparar();
         web.requestFocus();
         js("document.getElementById('cpQ').focus()");
-    }
-
-    boolean tieneFoco() { return web != null && web.hasFocus() && visible; }
-
-    void escribir(String s) {
-        preparar();
-        web.requestFocus();
-        js("(function(t){var e=document.activeElement;if(!e||e.tagName!=='INPUT'){e=document.getElementById('cpQ');e.focus()}"
-            + "e.setRangeText(t,e.selectionStart,e.selectionEnd,'end');e.dispatchEvent(new Event('input',{bubbles:true}))})(" + JSONObject.quote(s) + ")");
-    }
-
-    void tecla(int k, int meta) {
-        if (k == KeyEvent.KEYCODE_ENTER) { js("document.getElementById('cpB').requestSubmit()"); return; }
-        long ya = SystemClock.uptimeMillis();
-        for (int a : new int[] { KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP }) web.dispatchKeyEvent(new KeyEvent(ya, ya, a, k, 0, meta));
     }
 
     /** Desde el gestor de archivos: el archivo viaja con el próximo mensaje. */

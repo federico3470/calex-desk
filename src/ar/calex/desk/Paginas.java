@@ -33,6 +33,10 @@ final class Paginas extends ViewGroup {
     /** Número fijo del apartado que se ve, sin importar en qué orden están. */
     int pagina() { return indexOfChild(orden.get(lugar)); }
 
+    int cuantos() { return orden.size(); }
+
+    int lugarActual() { return lugar; }
+
     /** El apartado que está en ese lugar al deslizar, empezando por 1; -1 si no hay. */
     int enLugar(int n) { return n < 1 || n > orden.size() ? -1 : indexOfChild(orden.get(n - 1)); }
 
