@@ -459,7 +459,7 @@ class Programa : Application
     </DockPanel>
     <Grid Grid.Column='2'>
       <Grid.RowDefinitions><RowDefinition Height='190'/><RowDefinition/></Grid.RowDefinitions>
-      <Border x:Name='zona' CornerRadius='26' Background='#110E1D'>
+      <Border x:Name='zona' CornerRadius='24' Background='#110E1D'>
         <StackPanel VerticalAlignment='Center' HorizontalAlignment='Center'>
           <TextBlock x:Name='zonaTexto' Text='Soltá archivos acá' FontSize='24' FontWeight='SemiBold' HorizontalAlignment='Center'/>
           <TextBlock Text='Llegan al celular por Bluetooth' Foreground='#ACA5C4' HorizontalAlignment='Center' Margin='0,4,0,16'/>
@@ -494,7 +494,7 @@ class Programa : Application
           <TextBlock Text='Configuración' FontSize='22' FontWeight='SemiBold' VerticalAlignment='Center'/>
         </DockPanel>
         <ScrollViewer VerticalScrollBarVisibility='Auto' Margin='0,0,-14,0'><StackPanel Margin='0,0,6,0'>
-        <Border CornerRadius='26' Background='#110E1D' Padding='22,18'>
+        <Border CornerRadius='24' Background='#110E1D' Padding='22,18'>
           <DockPanel>
             <Button x:Name='actualizar' DockPanel.Dock='Right' Content='Buscar actualizaciones' Background='#B4A0FF' Foreground='#1B0B4D' FontWeight='SemiBold' VerticalAlignment='Center' Margin='18,0,0,0'/>
             <StackPanel VerticalAlignment='Center'>
@@ -503,8 +503,8 @@ class Programa : Application
             </StackPanel>
           </DockPanel>
         </Border>
-        <Border CornerRadius='26' Background='#110E1D' Padding='22,8' Margin='0,14,0,0'><StackPanel x:Name='opciones'/></Border>
-        <Border CornerRadius='26' Background='#110E1D' Padding='22,18' Margin='0,14,0,0'>
+        <Border CornerRadius='24' Background='#110E1D' Padding='22,8' Margin='0,14,0,0'><StackPanel x:Name='opciones'/></Border>
+        <Border CornerRadius='24' Background='#110E1D' Padding='22,18' Margin='0,14,0,0'>
           <DockPanel>
             <Button x:Name='prender' DockPanel.Dock='Right' Content='Preparar' VerticalAlignment='Center' Margin='18,0,0,0'/>
             <StackPanel VerticalAlignment='Center'>
@@ -513,7 +513,7 @@ class Programa : Application
             </StackPanel>
           </DockPanel>
         </Border>
-        <Border CornerRadius='26' Background='#110E1D' Padding='22,18' Margin='0,14,0,0'>
+        <Border CornerRadius='24' Background='#110E1D' Padding='22,18' Margin='0,14,0,0'>
           <DockPanel>
             <Button x:Name='otraCarpeta' DockPanel.Dock='Right' Content='Cambiar carpeta' VerticalAlignment='Center' Margin='18,0,0,0'/>
             <StackPanel VerticalAlignment='Center'>

@@ -5,8 +5,8 @@ import android.content.SharedPreferences;
 
 /** Preferencias guardadas en el celular. */
 final class Ajustes {
-    static final String[] COLORES = { "Aurora", "Océano", "Coral", "Bosque", "Ámbar", "Rosa", "Menta" };
-    static final int[] TONOS = { 0xFFB4A0FF, 0xFF8CC2FF, 0xFFFF9B8E, 0xFF7FE0A8, 0xFFFFC46B, 0xFFFF9CD3, 0xFF5FE3D0 };
+    static final String[] COLORES = { "Aurora", "Océano", "Coral", "Bosque", "Ámbar", "Rosa" };
+    static final int[] TONOS = { 0xFFB4A0FF, 0xFF8CC2FF, 0xFFFF9B8E, 0xFF7FE0A8, 0xFFFFC46B, 0xFFFF9CD3 };
     static final String[] ESPERAS = { "30 segundos", "1 minuto", "2 minutos", "5 minutos", "Nunca" };
     static final int[] ESPERA = { 30, 60, 120, 300, 0 };
 

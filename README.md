@@ -20,7 +20,7 @@ En [la última versión](https://github.com/federico3470/calex-desk/releases/lat
 ## Novedades de la 1.25
 
 - **Mismo diseño que Auralis OS**: Calex Desk adopta la paleta Aurora de Material You 3 Expressive. Fondo violeta oscuro, tarjetas en capas, acento lila (#B4A0FF) con texto tinta y vidrio más translúcido. La PC usa los mismos colores y radios en la ventana, los avisos y el reproductor.
-- **Colores nuevos en Ajustes**: Aurora (por defecto), Océano, Coral, Bosque, Ámbar, Rosa y Menta, las paletas de Auralis. El tinte que sigue a la tapa de la canción sigue igual.
+- **Colores nuevos en Ajustes**: las 6 paletas de Auralis: Aurora (por defecto), Océano, Coral, Bosque, Ámbar y Rosa. El tinte que sigue a la tapa de la canción sigue igual.
 
 ## Novedades de la 1.24
 
