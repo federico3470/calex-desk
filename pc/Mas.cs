@@ -48,17 +48,17 @@ static class Foco
     static void Armar()
     {
         reloj = new TextBlock { FontSize = 26, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI") };
-        Button terminar = new Button { Content = "Terminar", Margin = new Thickness(16, 0, 0, 0), Padding = new Thickness(12, 5, 12, 5), Background = new SolidColorBrush(Color.FromRgb(0x4A, 0x46, 0x41)), Foreground = Brushes.White, BorderThickness = new Thickness(0), Cursor = System.Windows.Input.Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
+        Button terminar = new Button { Content = "Terminar", Margin = new Thickness(16, 0, 0, 0), Padding = new Thickness(12, 5, 12, 5), Background = new SolidColorBrush(Color.FromRgb(0x22, 0x1C, 0x36)), Foreground = Brushes.White, BorderThickness = new Thickness(0), Cursor = System.Windows.Input.Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
         terminar.Click += delegate { Parar(false); };
         StackPanel fila = new StackPanel { Orientation = Orientation.Horizontal };
-        fila.Children.Add(new TextBlock { Text = "Concentración", Foreground = new SolidColorBrush(Color.FromRgb(0xB8, 0xB2, 0xA8)), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) });
+        fila.Children.Add(new TextBlock { Text = "Concentración", Foreground = new SolidColorBrush(Color.FromRgb(0xAC, 0xA5, 0xC4)), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) });
         fila.Children.Add(reloj);
         fila.Children.Add(terminar);
         ventana = new Window
         {
             WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = true, ShowInTaskbar = false,
             ShowActivated = false, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
-            Content = new Border { CornerRadius = new CornerRadius(16), Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x1B, 0x19, 0x17)), Padding = new Thickness(20, 10, 12, 10), Child = fila }
+            Content = new Border { CornerRadius = new CornerRadius(16), Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x11, 0x0E, 0x1D)), Padding = new Thickness(20, 10, 12, 10), Child = fila }
         };
         ventana.MouseLeftButtonDown += delegate { try { ventana.DragMove(); } catch (InvalidOperationException) { } };
         ventana.Loaded += delegate { ventana.Left = (SystemParameters.WorkArea.Width - ventana.ActualWidth) / 2; ventana.Top = 14; };

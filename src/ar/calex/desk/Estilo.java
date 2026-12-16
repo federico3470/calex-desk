@@ -21,16 +21,17 @@ import android.view.animation.PathInterpolator;
 import android.widget.TextView;
 
 /**
- * Aspecto de iOS en oscuro. Los colores ACENTO, TARJETA… no son fijos: son papeles que se resuelven al dibujar,
- * así toda la app cambia junta con la tapa de la canción (o con el color elegido en Ajustes si no suena nada).
+ * Aspecto Material You 3 Expressive con la paleta Aurora de Auralis OS. Los colores ACENTO, TARJETA… no son fijos:
+ * son papeles que se resuelven al dibujar, así toda la app cambia junta con la tapa de la canción
+ * (o con el color elegido en Ajustes si no suena nada).
  */
 final class Estilo {
     static final int ACENTO = 1, TARJETA = 2, TARJETA2 = 3, TARJETA3 = 4, FONDO = 5, SOBRE = 6, SUAVE = 7;
-    static final int TEXTO = 0xFFFFFFFF, TEXTO2 = 0xA6EBEBF5, TEXTO3 = 0x70EBEBF5, VERDE = 0xFF30D158, ROJO = 0xFFFF6961, NADA = 0;
+    static final int TEXTO = 0xFFF5F1FF, TEXTO2 = 0xB3C9C2E0, TEXTO3 = 0x80C9C2E0, VERDE = 0xFF7FE0A8, ROJO = 0xFFFFB4AB, NADA = 0;
 
     private static final Typeface NORMAL = Typeface.create("sans-serif", Typeface.NORMAL);
     private static final Typeface MEDIA = Typeface.create(NORMAL, 600, false), FUERTE = Typeface.create(NORMAL, 700, false);
-    private static int acento = 0xFFF2E6CE, meta;
+    private static int acento = 0xFFB4A0FF, meta;
     /** Vidrio líquido: tarjetas translúcidas con brillo en el borde. Se puede apagar en Ajustes. */
     static boolean vidrio = true;
     private static ValueAnimator cambio;
@@ -38,11 +39,11 @@ final class Estilo {
     static int color(int c) {
         switch (c) {
             case ACENTO: return acento;
-            case FONDO: return mezcla(0xFF000000, acento, 0.055f);
-            case TARJETA: return mezcla(0xFF1C1C1E, acento, 0.085f);
-            case TARJETA2: return mezcla(0xFF2C2C2E, acento, 0.11f);
-            case TARJETA3: return mezcla(0xFF3D3D40, acento, 0.14f);
-            case SOBRE: return Color.luminance(acento) > 0.36f ? 0xFF111113 : 0xFFFFFFFF;
+            case FONDO: return mezcla(0xFF090711, acento, 0.06f);
+            case TARJETA: return mezcla(0xFF110E1D, acento, 0.10f);
+            case TARJETA2: return mezcla(0xFF181426, acento, 0.13f);
+            case TARJETA3: return mezcla(0xFF221C36, acento, 0.16f);
+            case SOBRE: return Color.luminance(acento) > 0.36f ? 0xFF1B0B4D : 0xFFFFFFFF;
             case SUAVE: return (acento & 0xFFFFFF) | 0x33000000;
             default: return c;
         }
@@ -250,7 +251,7 @@ final class Estilo {
                 return;
             }
             boolean cristal = vidrio && (k == TARJETA || k == TARJETA2 || k == TARJETA3);
-            pincel.setColor(cristal ? (base & 0xFFFFFF) | (k == TARJETA ? 0x99 : k == TARJETA2 ? 0xA8 : 0xB4) : base);
+            pincel.setColor(cristal ? (base & 0xFFFFFF) | (k == TARJETA ? 0x8B : k == TARJETA2 ? 0x9E : 0xB4) : base);
             c.drawPath(forma, pincel);
             if (cristal) {
                 c.save();

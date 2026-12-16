@@ -17,6 +17,11 @@ En [la última versión](https://github.com/federico3470/calex-desk/releases/lat
 2. En cada celular, entrá a Ajustes y elegí el otro celular y la PC.
 3. Abrí `CalexDesk-PC.exe` y elegí el celular.
 
+## Novedades de la 1.25
+
+- **Mismo diseño que Auralis OS**: Calex Desk adopta la paleta Aurora de Material You 3 Expressive. Fondo violeta oscuro, tarjetas en capas, acento lila (#B4A0FF) con texto tinta y vidrio más translúcido. La PC usa los mismos colores y radios en la ventana, los avisos y el reproductor.
+- **Colores nuevos en Ajustes**: Aurora (por defecto), Océano, Coral, Bosque, Ámbar, Rosa y Menta, las paletas de Auralis. El tinte que sigue a la tapa de la canción sigue igual.
+
 ## Novedades de la 1.24
 
 - **Vuelve el cursor**: pasar el cursor y el teclado de la PC al celular funciona otra vez (en la 1.23 se había quitado por un malentendido).
@@ -55,7 +60,7 @@ En [la última versión](https://github.com/federico3470/calex-desk/releases/lat
 
 ## Compilar
 
-- Celulares: `powershell -File build.ps1 -Version 1.24 -VersionCode 25` (JDK 17 y SDK de Android 34)
+- Celulares: `powershell -File build.ps1 -Version 1.25 -VersionCode 26` (JDK 17 y SDK de Android 34)
 - PC: `powershell -File pc\build.ps1`
 
 El oído del robot usa [Vosk](https://alphacephei.com/vosk) y su modelo en español (Apache 2.0), y [JNA](https://github.com/java-native-access/jna) (Apache 2.0).

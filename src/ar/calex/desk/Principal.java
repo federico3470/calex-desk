@@ -628,7 +628,7 @@ public class Principal extends Activity implements Central.Vista {
             foco.setFontFeatureSettings("tnum");
             foco.setPadding(dp(18), dp(8), dp(18), dp(8));
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setColor(0xE61B1917);
+            g.setColor(0xE6110E1D);
             g.setCornerRadius(dp(22));
             g.setStroke(dp(1), 0x33FFFFFF);
             foco.setBackground(g);
@@ -1049,7 +1049,7 @@ public class Principal extends Activity implements Central.Vista {
         if (isFinishing()) return;
         if (bloqueVersion == null) {
             bloqueVersion = new FrameLayout(this);
-            bloqueVersion.setBackgroundColor(0xFF0D0C0B);
+            bloqueVersion.setBackgroundColor(0xFF090711);
             bloqueVersion.setClickable(true); // nada de lo de atrás recibe toques
             bloqueVersion.setFocusable(true);
             LinearLayout l = new LinearLayout(this);
@@ -1064,18 +1064,18 @@ public class Principal extends Activity implements Central.Vista {
             t.setGravity(android.view.Gravity.CENTER);
             android.widget.TextView d = new android.widget.TextView(this);
             d.setTag("detalle");
-            d.setTextColor(0xFFB8B2A8);
+            d.setTextColor(0xFFACA5C4);
             d.setTextSize(16);
             d.setGravity(android.view.Gravity.CENTER);
             d.setPadding(0, dp(12), 0, dp(28));
             android.widget.TextView b = new android.widget.TextView(this);
             b.setText("Actualizar ahora");
-            b.setTextColor(0xFF141210);
+            b.setTextColor(0xFF1B0B4D);
             b.setTextSize(17);
             b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
             b.setPadding(dp(28), dp(14), dp(28), dp(14));
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setColor(0xFFF2E6CE);
+            g.setColor(0xFFB4A0FF);
             g.setCornerRadius(dp(26));
             b.setBackground(g);
             b.setOnClickListener(x -> Novedad.instalarObligada(this));

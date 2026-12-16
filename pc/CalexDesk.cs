@@ -19,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Calex Desk")]
 [assembly: AssemblyProduct("Calex Desk")]
-[assembly: AssemblyVersion("1.24.0.0")]
+[assembly: AssemblyVersion("1.25.0.0")]
 
 // ---------- Bluetooth ----------
 
@@ -413,12 +413,12 @@ class Programa : Application
 {
     const string Vista = @"
 <Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-  Title='Calex Desk' Width='780' Height='590' MinWidth='640' MinHeight='560' WindowStartupLocation='CenterScreen' Background='#0D0C0B' Foreground='White' FontFamily='Segoe UI Variable Text, Segoe UI' FontSize='15' AllowDrop='True' UseLayoutRounding='True'>
+  Title='Calex Desk' Width='780' Height='590' MinWidth='640' MinHeight='560' WindowStartupLocation='CenterScreen' Background='#090711' Foreground='White' FontFamily='Segoe UI Variable Text, Segoe UI' FontSize='15' AllowDrop='True' UseLayoutRounding='True'>
   <Window.Resources>
     <Style TargetType='Button'>
-      <Setter Property='Foreground' Value='White'/><Setter Property='Background' Value='#2A2826'/><Setter Property='Padding' Value='16,10'/><Setter Property='Cursor' Value='Hand'/>
+      <Setter Property='Foreground' Value='White'/><Setter Property='Background' Value='#221C36'/><Setter Property='Padding' Value='16,10'/><Setter Property='Cursor' Value='Hand'/>
       <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
-        <Border x:Name='b' CornerRadius='10' Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}' BorderThickness='2' BorderBrush='Transparent'><ContentPresenter HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='Center'/></Border>
+        <Border x:Name='b' CornerRadius='16' Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}' BorderThickness='2' BorderBrush='Transparent'><ContentPresenter HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='Center'/></Border>
         <ControlTemplate.Triggers>
           <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.86'/></Trigger>
           <Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.68'/></Trigger>
@@ -429,15 +429,15 @@ class Programa : Application
       <Setter Property='Width' Value='8'/><Setter Property='MinWidth' Value='8'/>
       <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
         <Track x:Name='PART_Track' IsDirectionReversed='True'>
-          <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border Width='4' CornerRadius='2' Background='#5A554E' HorizontalAlignment='Right'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+          <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border Width='4' CornerRadius='2' Background='#4A35A6' HorizontalAlignment='Right'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
         </Track></ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key='llave' TargetType='CheckBox'>
       <Setter Property='Cursor' Value='Hand'/><Setter Property='VerticalAlignment' Value='Center'/>
       <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='CheckBox'>
-        <Border x:Name='b' Width='46' Height='26' CornerRadius='13' Background='#4A4641' BorderThickness='2' BorderBrush='Transparent'><Ellipse x:Name='o' Width='16' Height='16' Fill='White' HorizontalAlignment='Left' Margin='3,0'/></Border>
+        <Border x:Name='b' Width='46' Height='26' CornerRadius='13' Background='#332C4D' BorderThickness='2' BorderBrush='Transparent'><Ellipse x:Name='o' Width='16' Height='16' Fill='White' HorizontalAlignment='Left' Margin='3,0'/></Border>
         <ControlTemplate.Triggers>
-          <Trigger Property='IsChecked' Value='True'><Setter TargetName='b' Property='Background' Value='#F2E6CE'/><Setter TargetName='o' Property='Fill' Value='#141210'/><Setter TargetName='o' Property='HorizontalAlignment' Value='Right'/></Trigger>
+          <Trigger Property='IsChecked' Value='True'><Setter TargetName='b' Property='Background' Value='#B4A0FF'/><Setter TargetName='o' Property='Fill' Value='#1B0B4D'/><Setter TargetName='o' Property='HorizontalAlignment' Value='Right'/></Trigger>
           <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='White'/></Trigger>
         </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -448,32 +448,32 @@ class Programa : Application
       <TextBlock DockPanel.Dock='Top' Text='Tus celulares' FontSize='22' FontWeight='SemiBold' Margin='0,0,0,12'/>
       <StackPanel DockPanel.Dock='Bottom'>
         <CheckBox x:Name='cursor' Foreground='White' VerticalContentAlignment='Center'><TextBlock x:Name='cursorTexto' TextWrapping='Wrap' Margin='8,0,0,0'/></CheckBox>
-        <TextBlock Foreground='#B8B2A8' FontSize='13' TextWrapping='Wrap' Margin='0,12,0,0' Text='Ctrl + Enter + número cambia el apartado del celular, en el orden en que los deslizás. El 1 es el robot y el 0 bloquea la pantalla. Ctrl + AltGr abre las notificaciones y la rueda las pasa.'/>
+        <TextBlock Foreground='#ACA5C4' FontSize='13' TextWrapping='Wrap' Margin='0,12,0,0' Text='Ctrl + Enter + número cambia el apartado del celular, en el orden en que los deslizás. El 1 es el robot y el 0 bloquea la pantalla. Ctrl + AltGr abre las notificaciones y la rueda las pasa.'/>
         <Button x:Name='configurar' Content='Configuración' Margin='0,14,0,0' HorizontalAlignment='Left'/>
       </StackPanel>
       <StackPanel>
         <StackPanel x:Name='telefonos'/>
-        <TextBlock x:Name='estado' Foreground='#B8B2A8' TextWrapping='Wrap' Margin='0,6,0,0'/>
+        <TextBlock x:Name='estado' Foreground='#ACA5C4' TextWrapping='Wrap' Margin='0,6,0,0'/>
         <Button x:Name='vincular' Content='Vincular un celular' Margin='0,14,0,0' HorizontalAlignment='Left'/>
       </StackPanel>
     </DockPanel>
     <Grid Grid.Column='2'>
       <Grid.RowDefinitions><RowDefinition Height='190'/><RowDefinition/></Grid.RowDefinitions>
-      <Border x:Name='zona' CornerRadius='18' Background='#1B1917'>
+      <Border x:Name='zona' CornerRadius='26' Background='#110E1D'>
         <StackPanel VerticalAlignment='Center' HorizontalAlignment='Center'>
           <TextBlock x:Name='zonaTexto' Text='Soltá archivos acá' FontSize='24' FontWeight='SemiBold' HorizontalAlignment='Center'/>
-          <TextBlock Text='Llegan al celular por Bluetooth' Foreground='#B8B2A8' HorizontalAlignment='Center' Margin='0,4,0,16'/>
-          <Button x:Name='elegir' Content='Elegir archivos' Background='#F2E6CE' Foreground='#141210' FontWeight='SemiBold' HorizontalAlignment='Center'/>
+          <TextBlock Text='Llegan al celular por Bluetooth' Foreground='#ACA5C4' HorizontalAlignment='Center' Margin='0,4,0,16'/>
+          <Button x:Name='elegir' Content='Elegir archivos' Background='#B4A0FF' Foreground='#1B0B4D' FontWeight='SemiBold' HorizontalAlignment='Center'/>
         </StackPanel>
       </Border>
       <DockPanel Grid.Row='1' Margin='0,18,0,0'>
         <StackPanel x:Name='bateriaCaja' Orientation='Horizontal' VerticalAlignment='Center' Visibility='Collapsed' DockPanel.Dock='Top' Margin='0,0,0,12' ToolTip='Batería del celular conectado'>
           <TextBlock Text='&#xE8EA;' FontFamily='Segoe Fluent Icons, Segoe MDL2 Assets' FontSize='16' VerticalAlignment='Center' Margin='0,0,6,0'/>
           <TextBlock x:Name='bateriaCelu' FontWeight='SemiBold' VerticalAlignment='Center' TextTrimming='CharacterEllipsis' Margin='0,0,10,0'/>
-          <Border Width='30' Height='15' x:Name='bateriaPila' CornerRadius='4' BorderBrush='#8C8780' BorderThickness='1.5' Padding='2' VerticalAlignment='Center'>
-            <Border x:Name='bateriaNivel' CornerRadius='2' HorizontalAlignment='Left' Width='10' Background='#34C759'/>
+          <Border Width='30' Height='15' x:Name='bateriaPila' CornerRadius='4' BorderBrush='#8E86AB' BorderThickness='1.5' Padding='2' VerticalAlignment='Center'>
+            <Border x:Name='bateriaNivel' CornerRadius='2' HorizontalAlignment='Left' Width='10' Background='#7FE0A8'/>
           </Border>
-          <Border Width='2.5' Height='6' CornerRadius='0,1.5,1.5,0' Background='#8C8780' VerticalAlignment='Center' Margin='1,0,0,0'/>
+          <Border Width='2.5' Height='6' CornerRadius='0,1.5,1.5,0' Background='#8E86AB' VerticalAlignment='Center' Margin='1,0,0,0'/>
           <TextBlock x:Name='bateria' Margin='8,0,0,0' VerticalAlignment='Center' FontWeight='SemiBold'/>
         </StackPanel>
         <DockPanel DockPanel.Dock='Top' Margin='0,0,0,18' LastChildFill='False'>
@@ -487,38 +487,38 @@ class Programa : Application
         <ScrollViewer VerticalScrollBarVisibility='Auto'><StackPanel x:Name='lista'/></ScrollViewer>
       </DockPanel>
     </Grid>
-    <Grid x:Name='configuracion' Grid.ColumnSpan='3' Background='#0D0C0B' Visibility='Collapsed'>
+    <Grid x:Name='configuracion' Grid.ColumnSpan='3' Background='#090711' Visibility='Collapsed'>
       <DockPanel>
         <DockPanel DockPanel.Dock='Top' Margin='0,0,0,20'>
           <Button x:Name='volver' DockPanel.Dock='Right' Content='Volver' IsCancel='True'/>
           <TextBlock Text='Configuración' FontSize='22' FontWeight='SemiBold' VerticalAlignment='Center'/>
         </DockPanel>
         <ScrollViewer VerticalScrollBarVisibility='Auto' Margin='0,0,-14,0'><StackPanel Margin='0,0,6,0'>
-        <Border CornerRadius='18' Background='#1B1917' Padding='22,18'>
+        <Border CornerRadius='26' Background='#110E1D' Padding='22,18'>
           <DockPanel>
-            <Button x:Name='actualizar' DockPanel.Dock='Right' Content='Buscar actualizaciones' Background='#F2E6CE' Foreground='#141210' FontWeight='SemiBold' VerticalAlignment='Center' Margin='18,0,0,0'/>
+            <Button x:Name='actualizar' DockPanel.Dock='Right' Content='Buscar actualizaciones' Background='#B4A0FF' Foreground='#1B0B4D' FontWeight='SemiBold' VerticalAlignment='Center' Margin='18,0,0,0'/>
             <StackPanel VerticalAlignment='Center'>
               <TextBlock Text='Actualizaciones' FontSize='17' FontWeight='SemiBold'/>
-              <TextBlock x:Name='version' Foreground='#B8B2A8' TextWrapping='Wrap' Margin='0,4,0,0'/>
+              <TextBlock x:Name='version' Foreground='#ACA5C4' TextWrapping='Wrap' Margin='0,4,0,0'/>
             </StackPanel>
           </DockPanel>
         </Border>
-        <Border CornerRadius='18' Background='#1B1917' Padding='22,8' Margin='0,14,0,0'><StackPanel x:Name='opciones'/></Border>
-        <Border CornerRadius='18' Background='#1B1917' Padding='22,18' Margin='0,14,0,0'>
+        <Border CornerRadius='26' Background='#110E1D' Padding='22,8' Margin='0,14,0,0'><StackPanel x:Name='opciones'/></Border>
+        <Border CornerRadius='26' Background='#110E1D' Padding='22,18' Margin='0,14,0,0'>
           <DockPanel>
             <Button x:Name='prender' DockPanel.Dock='Right' Content='Preparar' VerticalAlignment='Center' Margin='18,0,0,0'/>
             <StackPanel VerticalAlignment='Center'>
               <TextBlock Text='Prender la PC desde el celular' FontSize='17' FontWeight='SemiBold'/>
-              <TextBlock Foreground='#B8B2A8' TextWrapping='Wrap' Margin='0,4,0,0' Text='Activa Wake on LAN en Windows. También hay que activarlo en la BIOS y usar cable de red.'/>
+              <TextBlock Foreground='#ACA5C4' TextWrapping='Wrap' Margin='0,4,0,0' Text='Activa Wake on LAN en Windows. También hay que activarlo en la BIOS y usar cable de red.'/>
             </StackPanel>
           </DockPanel>
         </Border>
-        <Border CornerRadius='18' Background='#1B1917' Padding='22,18' Margin='0,14,0,0'>
+        <Border CornerRadius='26' Background='#110E1D' Padding='22,18' Margin='0,14,0,0'>
           <DockPanel>
             <Button x:Name='otraCarpeta' DockPanel.Dock='Right' Content='Cambiar carpeta' VerticalAlignment='Center' Margin='18,0,0,0'/>
             <StackPanel VerticalAlignment='Center'>
               <TextBlock Text='Archivos recibidos' FontSize='17' FontWeight='SemiBold'/>
-              <TextBlock x:Name='donde' Foreground='#B8B2A8' TextTrimming='CharacterEllipsis' Margin='0,4,0,0'/>
+              <TextBlock x:Name='donde' Foreground='#ACA5C4' TextTrimming='CharacterEllipsis' Margin='0,4,0,0'/>
             </StackPanel>
           </DockPanel>
         </Border>
@@ -587,7 +587,7 @@ class Programa : Application
         System.Windows.Automation.AutomationProperties.SetName(k, titulo);
         StackPanel t = new StackPanel();
         t.Children.Add(new TextBlock { Text = titulo, FontSize = 16 });
-        t.Children.Add(new TextBlock { Text = detalle, FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(0xB8, 0xB2, 0xA8)) });
+        t.Children.Add(new TextBlock { Text = detalle, FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(0xAC, 0xA5, 0xC4)) });
         DockPanel d = new DockPanel { Margin = new Thickness(0, 10, 0, 10), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
         DockPanel.SetDock(k, Dock.Right);
         d.Children.Add(k);
@@ -657,7 +657,7 @@ class Programa : Application
         E<Button>("configurar").Content = "Hay que actualizar";
         E<Button>("actualizar").Content = "Instalar la " + u;
         E<TextBlock>("version").Text = "Esta versión ya no se puede usar. Instalá la " + u + " para seguir (tenés la " + Novedad.Actual + ").";
-        E<TextBlock>("version").Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xB4, 0xA8));
+        E<TextBlock>("version").Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xB4, 0xAB));
         Mostrar();
         E<Button>("actualizar").Focus();
     }
@@ -761,7 +761,7 @@ class Programa : Application
             if (icono != null) icono.Text = n < 0 ? "Calex Desk" : "Calex Desk · celular " + n + " %" + (carga ? " cargando" : "");
             if (n < 0) return;
             // verde cargando o con más de la mitad, amarillo hasta el 20 %, rojo abajo de eso
-            Color tono = carga || n > 50 ? Color.FromRgb(0x34, 0xC7, 0x59) : n > 20 ? Color.FromRgb(0xFF, 0xCC, 0x00) : Color.FromRgb(0xFF, 0x3B, 0x30);
+            Color tono = carga || n > 50 ? Color.FromRgb(0x7F, 0xE0, 0xA8) : n > 20 ? Color.FromRgb(0xFF, 0xC4, 0x6B) : Color.FromRgb(0xFF, 0xB4, 0xAB);
             E<Border>("bateriaNivel").Background = new SolidColorBrush(tono);
             E<Border>("bateriaPila").BorderBrush = new SolidColorBrush(Color.FromArgb(0xC0, tono.R, tono.G, tono.B));
             E<Border>("bateriaNivel").Width = Math.Max(2, 23 * n / 100.0);
@@ -837,7 +837,7 @@ class Programa : Application
         foreach (Button b in E<StackPanel>("telefonos").Children)
         {
             bool este = t != null && ((Telefono)b.Tag).Direccion == t.Direccion;
-            b.Background = este ? new SolidColorBrush(Color.FromRgb(0x4A, 0x43, 0x38)) : new SolidColorBrush(Color.FromRgb(0x1B, 0x19, 0x17));
+            b.Background = este ? new SolidColorBrush(Color.FromRgb(0x4A, 0x35, 0xA6)) : new SolidColorBrush(Color.FromRgb(0x11, 0x0E, 0x1D));
         }
         Enlace e = enlace;
         E<TextBlock>("estado").Text = t == null ? "Vinculá el celular por Bluetooth y elegilo acá."
@@ -894,7 +894,7 @@ class Programa : Application
         }
         t.Text = texto;
         t.ToolTip = texto;
-        t.Foreground = error ? new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x80)) : Brushes.White;
+        t.Foreground = error ? new SolidColorBrush(Color.FromRgb(0xFF, 0xB4, 0xAB)) : Brushes.White;
     }
 
     /// <summary>Busca al celular hasta encontrarlo y vuelve a empezar si se corta.</summary>

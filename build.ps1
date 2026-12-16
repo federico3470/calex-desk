@@ -7,8 +7,8 @@ param(
     [string]$Companero = "D:\calex-acompanante\assets\companion.js",   # interfaz de Calex: se usa tal cual y no se guarda en este repositorio
     [string]$Salida = "$PSScriptRoot\dist\CalexDesk.apk",
     [string]$Equipo = "", [string]$Otro = "", [int]$Hz = 0,   # vacío o cero: lo averigua la app
-    [string]$Version = "1.24",
-    [int]$VersionCode = 25
+    [string]$Version = "1.25",
+    [int]$VersionCode = 26
 )
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot

@@ -165,7 +165,7 @@ class Cartel : Window
 
         // logo: la inicial de la app sobre un degradado, en un cuadrado redondeado
         Border logo = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(12.6), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0),
-            Background = new LinearGradientBrush(System.Windows.Media.Color.FromRgb(91, 140, 255), System.Windows.Media.Color.FromRgb(122, 82, 220), 45) };
+            Background = new LinearGradientBrush(System.Windows.Media.Color.FromRgb(124, 92, 255), System.Windows.Media.Color.FromRgb(74, 53, 166), 45) };
         TextBlock inicial = T(app.Substring(0, 1).ToUpper(), 19, Brushes.White, FontWeights.SemiBold);
         inicial.HorizontalAlignment = HorizontalAlignment.Center; inicial.VerticalAlignment = VerticalAlignment.Center;
         logo.Child = inicial;
@@ -216,20 +216,20 @@ class Cartel : Window
         // vidrio: lo que hay detrás, desenfocado, con un tinte oscuro y el borde iluminado
         vidrio = new ImageBrush { ViewportUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill, TileMode = TileMode.FlipXY };
         LinearGradientBrush tinte = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(.35, 1) };
-        tinte.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(174, 62, 62, 74), 0));
-        tinte.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(212, 24, 24, 30), 1));
+        tinte.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(174, 34, 28, 56), 0));
+        tinte.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(212, 17, 14, 29), 1));
         LinearGradientBrush borde = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(.6, 1) };
         borde.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(120, 255, 255, 255), 0));
         borde.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(22, 255, 255, 255), .45));
         borde.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(55, 255, 255, 255), 1));
         CornerRadius radio = new CornerRadius(28);
         Grid capas = new Grid();
-        capas.Children.Add(new Border { CornerRadius = radio, Background = B(255, 28, 28, 34), Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 30, ShadowDepth = 9, Direction = 270, Opacity = .38, Color = Colors.Black } });
+        capas.Children.Add(new Border { CornerRadius = radio, Background = B(255, 17, 14, 29), Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 30, ShadowDepth = 9, Direction = 270, Opacity = .38, Color = Colors.Black } });
         capas.Children.Add(new Border { CornerRadius = radio, Background = vidrio });
         capas.Children.Add(new Border { CornerRadius = radio, Background = tinte, BorderBrush = borde, BorderThickness = new Thickness(1.2), Padding = new Thickness(16, 15, 18, 15), Child = g });
 
         // la ✕ solo aparece con el mouse encima, como en iOS
-        cerrar = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = B(230, 70, 70, 78), BorderBrush = B(60, 255, 255, 255), BorderThickness = new Thickness(1),
+        cerrar = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = B(230, 74, 53, 166), BorderBrush = B(60, 255, 255, 255), BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(-7, -7, 0, 0), Cursor = Cursors.Hand, Opacity = 0, ToolTip = "Descartar en el celular" };
         TextBlock equis = T("✕", 10, Brushes.White, FontWeights.SemiBold);
         equis.HorizontalAlignment = HorizontalAlignment.Center; equis.VerticalAlignment = VerticalAlignment.Center;
@@ -265,7 +265,7 @@ class Cartel : Window
     Button Boton(string t)
     {
         Button b = new Button { Content = t, FontSize = 13.5, FontFamily = Letra, Padding = new Thickness(16, 7, 16, 7), Cursor = Cursors.Hand, BorderThickness = new Thickness(0), Foreground = Brushes.White, FontWeight = FontWeights.SemiBold,
-            Background = new LinearGradientBrush(System.Windows.Media.Color.FromRgb(91, 140, 255), System.Windows.Media.Color.FromRgb(122, 82, 220), 45) };
+            Background = new LinearGradientBrush(System.Windows.Media.Color.FromRgb(124, 92, 255), System.Windows.Media.Color.FromRgb(74, 53, 166), 45) };
         b.Template = Redondo(typeof(Button), 16);
         return b;
     }
@@ -462,7 +462,7 @@ class Visor : Window
         Width = 960; Height = 600; Background = Brushes.Black; Foreground = Brushes.White;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
         DockPanel d = new DockPanel();
-        DockPanel barra = new DockPanel { Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1B, 0x19, 0x17)) };
+        DockPanel barra = new DockPanel { Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x11, 0x0E, 0x1D)) };
         Button copiar = new Button { Content = "Copiar dirección para OBS", Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(10), Cursor = Cursors.Hand };
         copiar.Click += delegate { try { Clipboard.SetText(direccion); estado.Text = "Copiada. En OBS: Fuente → Multimedia → desmarcá «Archivo local» y pegala. Después, «Iniciar cámara virtual»."; } catch (COMException) { } };
         DockPanel.SetDock(copiar, Dock.Right);
@@ -591,7 +591,7 @@ class Reproductor : Window
         texto.Children.Add(titulo);
         texto.Children.Add(artista);
         texto.Children.Add(origen);
-        Border marco = new Border { Width = 58, Height = 58, CornerRadius = new CornerRadius(13), Child = tapa, Background = B(255, 58, 56, 66),
+        Border marco = new Border { Width = 58, Height = 58, CornerRadius = new CornerRadius(13), Child = tapa, Background = B(255, 24, 20, 38),
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 14, ShadowDepth = 3, Direction = 270, Opacity = .35, Color = Colors.Black } };
         tapa.Clip = new RectangleGeometry(new Rect(0, 0, 58, 58), 13, 13);
         DockPanel arriba = new DockPanel();
@@ -624,19 +624,19 @@ class Reproductor : Window
         todo.Children.Add(botones);
 
         LinearGradientBrush tinte = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(.35, 1) };
-        tinte.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(174, 62, 62, 74), 0));
-        tinte.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(212, 24, 24, 30), 1));
+        tinte.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(174, 34, 28, 56), 0));
+        tinte.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(212, 17, 14, 29), 1));
         LinearGradientBrush borde = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(.6, 1) };
         borde.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(120, 255, 255, 255), 0));
         borde.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(22, 255, 255, 255), .45));
         borde.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(55, 255, 255, 255), 1));
         CornerRadius radio = new CornerRadius(28);
         Grid capas = new Grid();
-        capas.Children.Add(new Border { CornerRadius = radio, Background = B(255, 28, 28, 34), Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 30, ShadowDepth = 9, Direction = 270, Opacity = .38, Color = Colors.Black } });
+        capas.Children.Add(new Border { CornerRadius = radio, Background = B(255, 17, 14, 29), Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 30, ShadowDepth = 9, Direction = 270, Opacity = .38, Color = Colors.Black } });
         capas.Children.Add(new Border { CornerRadius = radio, Background = vidrio });
         capas.Children.Add(new Border { CornerRadius = radio, Background = tinte, BorderBrush = borde, BorderThickness = new Thickness(1.2), Padding = new Thickness(16, 16, 16, 8), Child = todo });
 
-        cerrar = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = B(230, 70, 70, 78), BorderBrush = B(60, 255, 255, 255), BorderThickness = new Thickness(1),
+        cerrar = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = B(230, 74, 53, 166), BorderBrush = B(60, 255, 255, 255), BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(-7, -7, 0, 0), Cursor = Cursors.Hand, Opacity = 0, ToolTip = "Ocultar" };
         TextBlock equis = new TextBlock { Text = "✕", FontSize = 10, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         cerrar.Child = equis;
